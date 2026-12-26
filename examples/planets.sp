@@ -8,6 +8,7 @@ fn start() -> Sky {
   three.background(w, 0x060913)
   three.film(w, 1.0)
   three.eye(w, 0.0, 9.0, 17.0)
+  three.wide(w, 1.5)
   let ball = three.sphere(w, 1.0, 48, 24)
   let fire = three.unlit(w, 0xffc65c)
   let middle = three.mesh(w, ball, fire)

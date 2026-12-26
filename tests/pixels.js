@@ -19,15 +19,15 @@ fn start() -> three.World {
     if i == 4 { three.glow(w, p, 0x2244ff, 0.5) }
     if i == 5 || i == 10 { three.solid(w, p, 0.5) }
     let id = three.mesh(w, shapes[i % 4] or 0, p)
-    three.place(w, id, float(i % 4) * 2.4 - 3.6, float(i / 4) * 2.4 - 1.4, 0.0 - float(i / 4))
+    three.place(w, id, float(i % 4) * 2.4 - 3.6, float(i / 4) * 2.4 - 1.4, -float(i / 4))
     three.turn(w, id, 0.4, float(i) * 0.5, 0.1)
     three.size(w, id, 1.0, 1.0 + float(i % 3) * 0.2, 1.0)
   }
   let floor = three.paint(w, 0xffffff)
   three.wrap(w, floor, three.checks(w, 0xeeeeee, 0x777777), 8.0, 8.0)
   let f = three.mesh(w, three.plane(w, 30.0, 30.0, 1, 1), floor)
-  three.place(w, f, 0.0, 0.0 - 3.0, 0.0)
-  three.turn(w, f, 0.0 - three.pi() / 2.0, 0.0, 0.0)
+  three.place(w, f, 0.0, -3.0, 0.0)
+  three.turn(w, f, -three.pi() / 2.0, 0.0, 0.0)
   w
 }
 fn frame(w: three.World, time: float, dt: float) { }`,
@@ -47,7 +47,7 @@ const LIGHTS = {
   sun: ['let s = three.sun(w, 0xfff0dd, 3.0, 5.0, 8.0, 6.0)', 'add(new T.DirectionalLight(0xfff0dd, 3)).position.set(5, 8, 6);'],
   lamp: ['let l = three.lamp(w, 0xffddaa, 90.0, 0.0, 4.0, 4.0, 14.0)', 'add(new T.PointLight(0xffddaa, 90, 14)).position.set(0, 4, 4);'],
   spot: ['let l = three.spot(w, 0xffffff, 400.0, three.v3(4.0, 7.0, 6.0), three.v3(0.0, 0.0, 0.0), 0.4, 0.5)', 'add(new T.SpotLight(0xffffff, 400, 0, 0.4, 0.5)).position.set(4, 7, 6);'],
-  all: ['let a = three.ambient(w, 0x8899aa, 0.6)\n  let h = three.hemisphere(w, 0x88aaff, 0x554433, 1.5)\n  let s = three.sun(w, 0xffffff, 2.0, 0.0 - 4.0, 6.0, 2.0)\n  three.fog(w, 0x223344, 6.0, 20.0)', 'add(new T.AmbientLight(0x8899aa, 0.6)); add(new T.HemisphereLight(0x88aaff, 0x554433, 1.5)); add(new T.DirectionalLight(0xffffff, 2)).position.set(-4, 6, 2); scene.fog = new T.Fog(0x223344, 6, 20);'],
+  all: ['let a = three.ambient(w, 0x8899aa, 0.6)\n  let h = three.hemisphere(w, 0x88aaff, 0x554433, 1.5)\n  let s = three.sun(w, 0xffffff, 2.0, -4.0, 6.0, 2.0)\n  three.fog(w, 0x223344, 6.0, 20.0)', 'add(new T.AmbientLight(0x8899aa, 0.6)); add(new T.HemisphereLight(0x88aaff, 0x554433, 1.5)); add(new T.DirectionalLight(0xffffff, 2)).position.set(-4, 6, 2); scene.fog = new T.Fog(0x223344, 6, 20);'],
 };
 (async () => {
   const pages = {}, server = http.createServer((q, s) => { const f = q.url.startsWith('/three/') ? path.join(dir, 'build', path.basename(q.url)) : null; s.setHeader('content-type', f ? 'text/javascript' : 'text/html'); s.end(f ? fs.readFileSync(f) : pages[q.url.slice(1)] || ''); }).listen(0, '127.0.0.1'); await new Promise((r) => server.on('listening', r));

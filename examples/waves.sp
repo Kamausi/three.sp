@@ -6,6 +6,7 @@ fn start() -> three.World {
   three.background(w, 0x10151f)
   three.fog(w, 0x10151f, 40.0, 95.0)
   three.eye(w, 34.0, 24.0, 34.0)
+  three.wide(w, 1.1)
   let h = three.hemisphere(w, 0xbfd4ff, 0x40352a, 1.2)
   let s = three.sun(w, 0xfff0d8, 2.6, 4.0, 7.0, 2.0)
   let bar = three.box(w, 0.8, 3.0, 0.8)

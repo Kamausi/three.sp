@@ -1,5 +1,5 @@
 // What only a page can show: dragging, tapping, keys, shadows, what's behind glass, and a graphics card that forgets everything. Needs Playwright.
-const { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), { build } = require('../build.js');
+const { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), { build, rehearse } = require('../build.js');
 const src = `import three
 struct Mine { world: three.World, count: [int], dt: [float] }
 fn start() -> Mine {
@@ -8,7 +8,7 @@ fn start() -> Mine {
   three.eye(w, 0.0, 6.0, 8.0)
   let white = three.matt(w, 0xffffff)
   let floor = three.mesh(w, three.plane(w, 20.0, 20.0, 1, 1), white)
-  three.turn(w, floor, 0.0 - three.pi() / 2.0, 0.0, 0.0)
+  three.turn(w, floor, -three.pi() / 2.0, 0.0, 0.0)
   let box = three.mesh(w, three.box(w, 2.0, 2.0, 2.0), three.unlit(w, 0xff0000))
   three.place(w, box, 0.0, 1.0, 0.0)
   let sun = three.sun(w, 0xffffff, 3.0, 5.0, 5.0, 0.0)
@@ -20,7 +20,7 @@ fn start() -> Mine {
   let pane = three.plane(w, 1.0, 1.0, 1, 1)
   # the nearer one is made first, so only sorting gets them right
   for i in 0..2 { let g = three.mesh(w, pane, if i == 0 { green } else { blue }); three.place(w, g, 5.0, 1.0, 1.0 - float(i)) }
-  Mine { world: w, count: [0, 0, 0 - 1], dt: [0.0] }
+  Mine { world: w, count: [0, 0, -1], dt: [0.0] }
 }
 fn frame(m: Mine, time: float, dt: float) {
   let w = m.world
@@ -54,5 +54,7 @@ let failed = 0, passed = 0; const ok = (name, good, what) => { if (good) passed+
   const q = await b.newPage(); await q.goto('file://' + file); await q.waitForFunction('window.scene&&scene.stats.frames>5'); ok('runs by itself', await q.evaluate(() => document.getElementById('oops').hidden));
   const bad = (s) => { try { build(s); return ''; } catch (e) { return e.message; } };
   ok('mistakes are shown with their line', /scene\.sp:3/.test(bad('import three\nfn start() -> three.World { three.world() }\nfn frame(w: three.World, t: float, dt: float) { nothing(w) }')), bad('import three\nfn start() -> three.World { three.world() }\nfn frame(w: three.World, t: float, dt: float) { nothing(w) }')); ok('a scene without start', /start/.test(bad('import three')));
+  const played = await rehearse('import three\nfn start() -> three.World { let w = three.world(); three.place(w, 7, 1.0, 2.0, 3.0); w }').then(() => 'fine', (e) => e.message); ok('mistakes that only show while it runs', /^scene\.sp: contract broken: requires is_thing\(w, id\) of 'three\.place' \(line \d+ of three\.sp\) with id = 7, x = 1/.test(played), played);
+  const said = (s) => /aria-label="([^"]*)"/.exec(build(s))[1], plain = 'import three\nfn start() -> three.World { three.world() }'; ok('what it says to those who cannot see it', said(plain) === 'A 3D scene' && said('#   Boxes & "balls"\n' + plain) === 'Boxes &amp; &quot;balls&quot;', [said(plain), said('# Boxes\n' + plain)]);
   await b.close(); fs.rmSync(dir, { recursive: true }); console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();

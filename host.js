@@ -163,7 +163,8 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
     const runs = Array.from(world.runs.view(), Number), paints = Array.from(world.paints.view()), look = Array.from(world.look.view()), camera = Array.from(world.camera.view());
     const lamps = Array.from(world.lights.view()).slice(0, LIGHTS * 16), drawn = narrow(world.drawn.view()), used = runs.length ? (runs[runs.length - 3] + runs[runs.length - 2]) * 16 : 0;
     const u = main.u; gl.useProgram(main.p); gl.bindVertexArray(shape); gl.bindBuffer(gl.ARRAY_BUFFER, things);
-    if (grown < drawn.length) { grown = Math.ceil(drawn.length * 1.5); gl.bufferData(gl.ARRAY_BUFFER, grown * 4, gl.DYNAMIC_DRAW); } else gl.bufferData(gl.ARRAY_BUFFER, grown * 4, gl.DYNAMIC_DRAW);
+    if (grown < drawn.length) grown = Math.ceil(drawn.length * 1.5);
+    gl.bufferData(gl.ARRAY_BUFFER, grown * 4, gl.DYNAMIC_DRAW);      // (a new one every time: the graphics card may still be busy with the last)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, drawn, 0, used);
     common(u, look, camera);
     gl.uniformMatrix4fv(u.shade, false, narrow(world.shade.view())); gl.uniform3f(u.eye, camera[0], camera[1], camera[2]);

@@ -1,0 +1,44 @@
+# From three.js
+
+`w` is the world (`let w = three.world()`): scene, camera and renderer in one. Shapes, paints, lights and things are numbers.
+
+| three.js | three.sp |
+|---|---|
+| `new THREE.Scene()`, `new THREE.WebGLRenderer()` | `three.world()`; the page is made by `build.js` |
+| `new THREE.PerspectiveCamera(50, a, 0.1, 100)` | `three.lens(w, 50.0, 0.1, 100.0)` |
+| `new THREE.OrthographicCamera(...)` | `three.flat_lens(w, high, 0.1, 100.0)` |
+| `camera.position.set(x, y, z)` | `three.eye(w, x, y, z)` |
+| `camera.lookAt(x, y, z)` | `three.look_at(w, x, y, z)` |
+| `new OrbitControls(camera, dom)` | `three.orbit(w)` in `frame` |
+| `renderer.setAnimationLoop(f)` | `fn frame(w: three.World, time: float, dt: float)` |
+| `new THREE.BoxGeometry(1, 2, 3)` | `three.box(w, 1.0, 2.0, 3.0)` |
+| `new THREE.SphereGeometry(1, 32, 16)` | `three.sphere(w, 1.0, 32, 16)` |
+| `new THREE.BufferGeometry()` | `three.custom(w, points, sides)` |
+| `new THREE.MeshStandardMaterial({ color })` | `three.paint(w, color)`, then `rough`, `metal`, `glow`, `solid` |
+| `new THREE.MeshLambertMaterial({ color })` | `three.matt(w, color)` |
+| `new THREE.MeshBasicMaterial({ color })` | `three.unlit(w, color)` |
+| `side: THREE.DoubleSide` | `three.both_sides(w, paint)` |
+| `transparent: true, opacity: 0.5` | `three.solid(w, paint, 0.5)` |
+| `new THREE.Mesh(shape, paint)`, `scene.add(mesh)` | `let m = three.mesh(w, shape, paint)` |
+| `new THREE.InstancedMesh(...)` | not needed: things with the same shape and paint are drawn in one go |
+| `mesh.setColorAt(i, color)` | `three.tint(w, m, color)` |
+| `new THREE.Group()`, `group.add(mesh)` | `let g = three.group(w)`, `three.put(w, g, m)` |
+| `mesh.position.set(x, y, z)` | `three.place(w, m, x, y, z)`; `three.move` adds to it |
+| `mesh.rotation.set(x, y, z)` | `three.turn(w, m, x, y, z)` |
+| `mesh.rotateOnAxis(axis, angle)` | `three.spin(w, m, three.v3(0.0, 1.0, 0.0), angle)` |
+| `mesh.scale.set(x, y, z)` | `three.size(w, m, x, y, z)` |
+| `mesh.visible = false` | `three.show(w, m, false)` |
+| `mesh.lookAt(x, y, z)` | `three.face(w, m, x, y, z)` |
+| `mesh.getWorldPosition(v)` | `three.where(w, m)` |
+| `new THREE.DirectionalLight(color, 3)` | `three.sun(w, color, 3.0, x, y, z)` |
+| `sun.castShadow = true` | `three.shadows(w, sun, reach)` |
+| `new THREE.PointLight(color, 5)` | `three.lamp(w, color, 5.0, x, y, z, reach)` |
+| `new THREE.SpotLight(...)` | `three.spot(w, color, 5.0, from, to, angle, soft)` |
+| `new THREE.HemisphereLight(above, below, 1)` | `three.hemisphere(w, above, below, 1.0)` |
+| `scene.background`, `scene.fog` | `three.background`, `three.sky`, `three.fog` |
+| `renderer.toneMapping = THREE.ACESFilmicToneMapping` | `three.film(w, 1.0)` |
+| `raycaster.intersectObject(scene, true)[0]` | `three.pick(w, x, y)` |
+| `q.slerp(r, t)` | `three.between(q, r, t)` |
+
+Two things are different. A shape or a paint is made once and can't be thrown away, so make them in `start`, not in `frame`. And
+a thing can't be taken out of the world: hide it with `show`, and use it again for the next one.

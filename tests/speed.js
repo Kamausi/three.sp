@@ -9,7 +9,7 @@ fn start() -> three.World {
   let p = three.paint(w, 0xcc7744)
   let s = three.sun(w, 0xffffff, 3.0, 5.0, 8.0, 6.0)
   three.eye(w, 0.0, 0.0, 120.0)
-  for i in 0..${n} { let id = three.mesh(w, cube, p); three.place(w, id, float(i % 100) * 2.0 - 100.0, float(i / 100 % 50) * 2.0 - 50.0, 0.0 - float(i / 5000) * 2.0) }
+  for i in 0..${n} { let id = three.mesh(w, cube, p); three.place(w, id, float(i % 100) * 2.0 - 100.0, float(i / 100 % 50) * 2.0 - 50.0, -float(i / 5000) * 2.0) }
   w
 }
 fn frame(w: three.World, time: float, dt: float) { for i in 0..${n} { three.turn(w, i, time + float(i), time * 0.5, 0.0) } }`);

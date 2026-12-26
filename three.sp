@@ -70,7 +70,7 @@ fn turned(q: Turn, v: V3) -> V3 {
 # From turn a (t = 0) to turn b (t = 1), the short way round and at an even speed.
 fn between(a: Turn, b: Turn, t: float) -> Turn {
   let d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w
-  let c = if d < 0.0 { 0.0 - d } else { d }
+  let c = if d < 0.0 { -d } else { d }
   var ka = 1.0 - t
   var kb = t
   if c < 0.9995 {
@@ -78,7 +78,7 @@ fn between(a: Turn, b: Turn, t: float) -> Turn {
     ka = sin((1.0 - t) * angle) / sin(angle)
     kb = sin(t * angle) / sin(angle)
   }
-  if d < 0.0 { kb = 0.0 - kb }
+  if d < 0.0 { kb = -kb }
   let q = Turn { x: a.x * ka + b.x * kb, y: a.y * ka + b.y * kb, z: a.z * ka + b.z * kb, w: a.w * ka + b.w * kb }
   let n = root(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
   if n == 0.0 { no_turn() } else { Turn { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n } }
@@ -96,6 +96,7 @@ struct World {
   verts: [float], tris: [int], shapes: [int], balls: [float],
   paints: [float], pictures: [int], pixels: [int],
   kinds: [int],                          # which shape and paint each kind of thing has
+  first: [int], next: [int],             # the last kind made with each paint, and for each kind the one made before it with the same paint (or -1)
   lights: [float],
   camera: [float], view: [float], proj: [float], shade: [float], planes: [float],
   look: [float], flags: [int],
@@ -107,9 +108,9 @@ struct World {
 fn world() -> World {
   World {
     parent: [], pos: [], spin: [], size: [], tint: [], kind: [], shown: [], stale: [], matrix: [], order: [], seen: [],
-    verts: [], tris: [], shapes: [], balls: [], paints: [], pictures: [], pixels: [], kinds: [], lights: [],
-    # eye, what it looks at, which way is up, angle of view, near, far, height of a flat view (0: a view with depth), width / height
-    camera: [0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 50.0, 0.1, 1000.0, 0.0, 1.0],
+    verts: [], tris: [], shapes: [], balls: [], paints: [], pictures: [], pixels: [], kinds: [], first: [], next: [], lights: [],
+    # eye, what it looks at, which way is up, angle of view, near, far, height of a flat view (0: a view with depth), width / height, how much that has to be at least
+    camera: [0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 50.0, 0.1, 1000.0, 0.0, 1.0, 0.0],
     view: array(16, 0.0), proj: array(16, 0.0), shade: array(16, 0.0), planes: array(24, 0.0),
     # background, fog's colour, fog from, fog to, brightness, film look; sky above, at the horizon, ground; is there a sky; shadows reach
     look: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -123,7 +124,7 @@ fn is_thing(w: World, id: int) -> bool <pure> { id >= 0 && id < len(w.parent) }
 
 fn thing(w: World, kind: int) -> int {
   let id = len(w.parent)
-  push(w.parent, 0 - 1)
+  push(w.parent, -1)
   for i in 0..3 { push(w.pos, 0.0); push(w.size, 1.0); push(w.tint, 1.0); push(w.spin, 0.0) }
   push(w.spin, 1.0)
   for i in 0..12 { push(w.matrix, 0.0) }
@@ -132,7 +133,7 @@ fn thing(w: World, kind: int) -> int {
 }
 
 # Nothing to see by itself: what's put in it moves, turns and grows with it.
-fn group(w: World) -> int { thing(w, 0 - 1) }
+fn group(w: World) -> int { thing(w, -1) }
 
 # A thing with a shape and a paint. Many things may share both, and should: they're drawn in one go.
 fn mesh(w: World, shape: int, paint: int) -> int
@@ -141,9 +142,12 @@ fn mesh(w: World, shape: int, paint: int) -> int
 { thing(w, kind_of(w, shape, paint)) }
 
 fn kind_of(w: World, shape: int, paint: int) -> int {
+  let last = w.first[paint] or -1
+  var k = last
+  while k >= 0 { if (w.kinds[2 * k] or 0) == shape { return k }; k = w.next[k] or -1 }
   let n = len(w.kinds) / 2
-  for i in 0..n { if (w.kinds[2 * i] or 0) == shape && (w.kinds[2 * i + 1] or 0) == paint { return i } }
-  push(w.kinds, shape); push(w.kinds, paint)
+  push(w.kinds, shape); push(w.kinds, paint); push(w.next, last)
+  try { w.first[paint] = n } else { }
   n
 }
 
@@ -160,7 +164,7 @@ fn repaint(w: World, id: int, paint: int) requires is_thing(w, id) && paint >= 0
 # Puts a thing in a group (or another thing). -1 takes it out again.
 fn put(w: World, into: int, id: int)
   requires is_thing(w, id)
-  requires into == 0 - 1 || is_thing(w, into)
+  requires into == -1 || is_thing(w, into)
   requires !is_in(w, into, id)          # nothing can be in itself
 { try { w.parent[id] = into; w.stale[id] = 1; w.flags[0] = 1 } else { } }
 
@@ -170,7 +174,7 @@ fn is_in(w: World, id: int, group: int) -> bool <pure> {
   for n in 0..len(w.parent) + 1 {
     if i == group { return true }
     if i < 0 { return false }
-    i = w.parent[i] or 0 - 1
+    i = w.parent[i] or -1
   }
   false
 }
@@ -231,7 +235,8 @@ fn light_of(b: int) -> float { let x = float(b) / 255.0; if x <= 0.04045 { x / 1
 # 16 numbers each: colour, how solid; rough, metal, both sides, sort (0 real, 1 matt, 2 unlit); glow; picture; how often it repeats
 fn new_paint(w: World, color: int, sort_: float) -> int {
   let c = color_of(color)
-  for x in [c.x, c.y, c.z, 1.0, 1.0, 0.0, 0.0, sort_, 0.0, 0.0, 0.0, 0.0 - 1.0, 1.0, 1.0, 0.0, 0.0] { push(w.paints, x) }
+  for x in [c.x, c.y, c.z, 1.0, 1.0, 0.0, 0.0, sort_, 0.0, 0.0, 0.0, -1.0, 1.0, 1.0, 0.0, 0.0] { push(w.paints, x) }
+  push(w.first, -1)
   len(w.paints) / 16 - 1
 }
 fn is_paint(w: World, p: int) -> bool <pure> { p >= 0 && p < len(w.paints) / 16 }
@@ -279,7 +284,7 @@ fn tri(w: World, a: int, b: int, c: int) { push(w.tris, a); push(w.tris, b); pus
 fn shape(w: World, first: int, from: int, lines: int) -> int {
   push(w.shapes, from); push(w.shapes, len(w.tris) - from); push(w.shapes, lines)
   var lo = v3(1.0 / 0.0, 1.0 / 0.0, 1.0 / 0.0)
-  var hi = v3(0.0 - 1.0 / 0.0, 0.0 - 1.0 / 0.0, 0.0 - 1.0 / 0.0)
+  var hi = v3(-1.0 / 0.0, -1.0 / 0.0, -1.0 / 0.0)
   let n = corners(w)
   for i in first..n {
     let p = v3(at(w.verts, 8 * i), at(w.verts, 8 * i + 1), at(w.verts, 8 * i + 2))
@@ -314,12 +319,12 @@ fn box_of(w: World, wide: float, high: float, deep: float, nx: int, ny: int, nz:
   let x = at_least(nx, 1)
   let y = at_least(ny, 1)
   let z = at_least(nz, 1)
-  side(w, v3(0.0, 0.0, 0.0 - 1.0), v3(0.0, 0.0 - 1.0, 0.0), v3(1.0, 0.0, 0.0), deep, high, wide, z, y)
-  side(w, v3(0.0, 0.0, 1.0), v3(0.0, 0.0 - 1.0, 0.0), v3(0.0 - 1.0, 0.0, 0.0), deep, high, wide, z, y)
+  side(w, v3(0.0, 0.0, -1.0), v3(0.0, -1.0, 0.0), v3(1.0, 0.0, 0.0), deep, high, wide, z, y)
+  side(w, v3(0.0, 0.0, 1.0), v3(0.0, -1.0, 0.0), v3(-1.0, 0.0, 0.0), deep, high, wide, z, y)
   side(w, v3(1.0, 0.0, 0.0), v3(0.0, 0.0, 1.0), v3(0.0, 1.0, 0.0), wide, deep, high, x, z)
-  side(w, v3(1.0, 0.0, 0.0), v3(0.0, 0.0, 0.0 - 1.0), v3(0.0, 0.0 - 1.0, 0.0), wide, deep, high, x, z)
-  side(w, v3(1.0, 0.0, 0.0), v3(0.0, 0.0 - 1.0, 0.0), v3(0.0, 0.0, 1.0), wide, high, deep, x, y)
-  side(w, v3(0.0 - 1.0, 0.0, 0.0), v3(0.0, 0.0 - 1.0, 0.0), v3(0.0, 0.0, 0.0 - 1.0), wide, high, deep, x, y)
+  side(w, v3(1.0, 0.0, 0.0), v3(0.0, 0.0, -1.0), v3(0.0, -1.0, 0.0), wide, deep, high, x, z)
+  side(w, v3(1.0, 0.0, 0.0), v3(0.0, -1.0, 0.0), v3(0.0, 0.0, 1.0), wide, high, deep, x, y)
+  side(w, v3(-1.0, 0.0, 0.0), v3(0.0, -1.0, 0.0), v3(0.0, 0.0, -1.0), wide, high, deep, x, y)
   shape(w, first, from, 0)
 }
 # One side: u and v point along it, n out of it.
@@ -336,11 +341,11 @@ fn side(w: World, u: V3, v: V3, n: V3, wide: float, high: float, deep: float, nu
   sheet(w, first, nu, nv)
 }
 
-# Upright, facing +z. For a floor: three.turn(w, id, 0.0 - three.pi() / 2.0, 0.0, 0.0)
+# Upright, facing +z. For a floor: three.turn(w, id, -three.pi() / 2.0, 0.0, 0.0)
 fn plane(w: World, wide: float, high: float, nx: int, ny: int) -> int {
   let first = corners(w)
   let from = len(w.tris)
-  side(w, v3(1.0, 0.0, 0.0), v3(0.0, 0.0 - 1.0, 0.0), v3(0.0, 0.0, 1.0), wide, high, 0.0, at_least(nx, 1), at_least(ny, 1))
+  side(w, v3(1.0, 0.0, 0.0), v3(0.0, -1.0, 0.0), v3(0.0, 0.0, 1.0), wide, high, 0.0, at_least(nx, 1), at_least(ny, 1))
   shape(w, first, from, 0)
 }
 
@@ -353,10 +358,10 @@ fn sphere(w: World, radius: float, around: int, up: int) -> int {
     let v = float(j) / float(m)
     let y = radius * cos(v * pi())
     let ring = root(radius * radius - y * y)
-    let shift = if j == 0 { 0.5 / float(n) } else if j == m { 0.0 - 0.5 / float(n) } else { 0.0 }
+    let shift = if j == 0 { 0.5 / float(n) } else if j == m { -0.5 / float(n) } else { 0.0 }
     for i in 0..n + 1 {
       let u = float(i) / float(n)
-      let p = v3(0.0 - ring * cos(u * pi() * 2.0), y, ring * sin(u * pi() * 2.0))
+      let p = v3(-ring * cos(u * pi() * 2.0), y, ring * sin(u * pi() * 2.0))
       corner(w, p.x, p.y, p.z, unit(p), u + shift, 1.0 - v)
     }
   }
@@ -420,7 +425,7 @@ fn cylinder(w: World, top: float, bottom: float, high: float, around: int, up: i
       let u = float(i) / float(n)
       let s = sin(u * (pi() * 2.0))
       let c = cos(u * (pi() * 2.0))
-      corner(w, r * s, 0.0 - v * high + high / 2.0, r * c, unit(v3(s, slope, c)), u, 1.0 - v)
+      corner(w, r * s, -v * high + high / 2.0, r * c, unit(v3(s, slope, c)), u, 1.0 - v)
     }
   }
   for i in 0..n { for j in 0..m {
@@ -430,7 +435,7 @@ fn cylinder(w: World, top: float, bottom: float, high: float, around: int, up: i
     if bottom > 0.0 || j != m - 1 { tri(w, b, b + 1, a + 1) }
   } }
   if top > 0.0 { lid(w, top, high / 2.0, 1.0, n) }
-  if bottom > 0.0 { lid(w, bottom, high / 2.0, 0.0 - 1.0, n) }
+  if bottom > 0.0 { lid(w, bottom, high / 2.0, -1.0, n) }
   shape(w, first, from, 0)
 }
 fn lid(w: World, r: float, high: float, up: float, n: int) {
@@ -456,13 +461,13 @@ fn capsule(w: World, radius: float, high: float, cap: int, around: int) -> int {
     let t = if low { float(j) / float(c) } else { float(j - c - 1) / float(c) }
     let a = t * pi() / 2.0
     let r = if low { radius * sin(a) } else { radius * cos(a) }
-    let ny = if low { 0.0 - radius * cos(a) } else { radius * sin(a) }
-    let y = if low { 0.0 - h / 2.0 - radius * cos(a) } else { h / 2.0 + radius * sin(a) }
+    let ny = if low { -radius * cos(a) } else { radius * sin(a) }
+    let y = if low { -h / 2.0 - radius * cos(a) } else { h / 2.0 + radius * sin(a) }
     let v = over(if low { t * arc } else { arc + h + t * arc }, 2.0 * arc + h)
-    let shift = if j == 0 { 0.0 - 0.5 / float(n) } else if j == 2 * c + 1 { 0.5 / float(n) } else { 0.0 }
+    let shift = if j == 0 { -0.5 / float(n) } else if j == 2 * c + 1 { 0.5 / float(n) } else { 0.0 }
     for i in 0..n + 1 {
       let u = float(i) / float(n)
-      let x = 0.0 - r * cos(u * pi() * 2.0)
+      let x = -r * cos(u * pi() * 2.0)
       let z = r * sin(u * pi() * 2.0)
       corner(w, x, y, z, unit(v3(x, ny, z)), u + shift, max(0.0, min(1.0, v)))
     }
@@ -514,7 +519,7 @@ fn torus_knot(w: World, radius: float, tube: float, along: int, around: int, p: 
     let nn = unit(cross(b, t))
     for j in 0..m + 1 {
       let v = float(j) / float(m) * pi() * 2.0
-      let c = add(here, add(scale(nn, 0.0 - tube * cos(v)), scale(nb, tube * sin(v))))
+      let c = add(here, add(scale(nn, -tube * cos(v)), scale(nb, tube * sin(v))))
       corner(w, c.x, c.y, c.z, unit(sub(c, here)), float(i) / float(n), float(j) / float(m))
     }
   }
@@ -555,28 +560,28 @@ fn lathe(w: World, points: [float], around: int) -> int requires len(points) >= 
 
 # Bodies with flat sides. With a detail above 0 each side is split up and the body gets rounder.
 fn tetrahedron(w: World, radius: float, detail: int) -> int {
-  body(w, [1.0, 1.0, 1.0, 0.0 - 1.0, 0.0 - 1.0, 1.0, 0.0 - 1.0, 1.0, 0.0 - 1.0, 1.0, 0.0 - 1.0, 0.0 - 1.0], [2, 1, 0, 0, 3, 2, 1, 3, 0, 2, 3, 1], radius, detail)
+  body(w, [1.0, 1.0, 1.0, -1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, -1.0], [2, 1, 0, 0, 3, 2, 1, 3, 0, 2, 3, 1], radius, detail)
 }
 fn octahedron(w: World, radius: float, detail: int) -> int {
-  body(w, [1.0, 0.0, 0.0, 0.0 - 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0 - 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0 - 1.0],
+  body(w, [1.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0],
     [0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 3, 1, 3, 4, 1, 4, 2], radius, detail)
 }
 fn icosahedron(w: World, radius: float, detail: int) -> int {
   let t = (1.0 + sqrt(5.0)) / 2.0
-  let o = 0.0 - 1.0
-  let s = 0.0 - t
+  let o = -1.0
+  let s = -t
   body(w, [o, t, 0.0, 1.0, t, 0.0, o, s, 0.0, 1.0, s, 0.0, 0.0, o, t, 0.0, 1.0, t, 0.0, o, s, 0.0, 1.0, s, t, 0.0, o, t, 0.0, 1.0, s, 0.0, o, s, 0.0, 1.0],
     [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1], radius, detail)
 }
 fn dodecahedron(w: World, radius: float, detail: int) -> int {
   let t = (1.0 + sqrt(5.0)) / 2.0
   let r = 1.0 / t
-  let o = 0.0 - 1.0
-  let s = 0.0 - t
-  let q = 0.0 - r
+  let o = -1.0
+  let s = -t
+  let q = -r
   body(w, [o, o, o, o, o, 1.0, o, 1.0, o, o, 1.0, 1.0, 1.0, o, o, 1.0, o, 1.0, 1.0, 1.0, o, 1.0, 1.0, 1.0, 0.0, q, s, 0.0, q, t, 0.0, r, s, 0.0, r, t, q, s, 0.0, q, t, 0.0, r, s, 0.0, r, t, 0.0, s, 0.0, q, t, 0.0, q, s, 0.0, r, t, 0.0, r],
     [3, 11, 7, 3, 7, 15, 3, 15, 13, 7, 19, 17, 7, 17, 6, 7, 6, 15, 17, 4, 8, 17, 8, 10, 17, 10, 6, 8, 0, 16, 8, 16, 2, 8, 2, 10, 0, 12, 1, 0, 1, 18, 0, 18, 16, 6, 10, 2, 6, 2, 13, 6, 13, 15,
-     2, 16, 18, 2, 18, 3, 2, 3, 13, 18, 1, 9, 18, 9, 11, 18, 11, 3, 4, 14, 12, 4, 12, 0, 4, 0, 8, 11, 9, 5, 11, 5, 19, 11, 19, 7, 19, 5, 14, 19, 14, 4, 19, 4, 17, 1, 12, 14, 1, 14, 5, 1, 5, 9], radius, detail)
+      2, 16, 18, 2, 18, 3, 2, 3, 13, 18, 1, 9, 18, 9, 11, 18, 11, 3, 4, 14, 12, 4, 12, 0, 4, 0, 8, 11, 9, 5, 11, 5, 19, 11, 19, 7, 19, 5, 14, 19, 14, 4, 19, 4, 17, 1, 12, 14, 1, 14, 5, 1, 5, 9], radius, detail)
 }
 
 fn body(w: World, points: [float], sides: [int], radius: float, detail: int) -> int {
@@ -600,7 +605,7 @@ fn part(a: V3, b: V3, c: V3, i: int, j: int, cols: int) -> V3 {
   let t = float(i) / float(cols)
   if i == cols { mix(a, c, t) } else { mix(mix(a, c, t), mix(b, c, t), float(j) / float(cols - i)) }
 }
-fn round_y(p: V3) -> float { atan2(p.z, 0.0 - p.x) }
+fn round_y(p: V3) -> float { atan2(p.z, -p.x) }
 fn flat_side(w: World, p: V3, q: V3, r: V3, radius: float, smooth: bool) {
   let a = scale(unit(p), radius)
   let b = scale(unit(q), radius)
@@ -627,7 +632,7 @@ fn across(p: V3, middle: float) -> float {
   let u = round_y(p) / 2.0 / pi() + 0.5
   if middle < 0.0 && u == 1.0 { 0.0 } else { u }
 }
-fn upward(p: V3) -> float { 1.0 - (atan2(0.0 - p.y, root(p.x * p.x + p.z * p.z)) / pi() + 0.5) }
+fn upward(p: V3) -> float { 1.0 - (atan2(-p.y, root(p.x * p.x + p.z * p.z)) / pi() + 0.5) }
 
 # Your own shape: x, y, z of each corner, and three corners for each triangle, anticlockwise seen from outside.
 # Corners that sides share are smooth; for a sharp edge, give them twice.
@@ -667,7 +672,7 @@ fn grid(w: World, wide: float, parts: int) -> int {
   let ps: [float] = []
   for i in 0..n + 1 {
     let k = float(i) * (wide / float(n)) - h
-    for x in [0.0 - h, 0.0, k, h, 0.0, k, k, 0.0, 0.0 - h, k, 0.0, h] { push(ps, x) }
+    for x in [-h, 0.0, k, h, 0.0, k, k, 0.0, -h, k, 0.0, h] { push(ps, x) }
   }
   lines(w, ps)
 }
@@ -727,7 +732,11 @@ fn lens(w: World, angle: float, near: float, far: float) requires angle > 0.0 &&
 # A view without depth, as in a plan: `high` is how much fits from top to bottom.
 fn flat_lens(w: World, high: float, near: float, far: float) requires high > 0.0 && far > near { set3(w.camera, 9, v3(50.0, near, far)); put_at(w.camera, 12, high) }
 
-# Dragging goes round what the camera looks at, the wheel or two fingers go nearer. Call it in every frame.
+# How wide a view the scene needs, for its height: 1.5 is a photo, 1.0 a square. A screen that's narrower, such as a phone held upright, then shows
+# more above and below instead of less at the sides. Without this it's as in three.js: a narrow screen cuts off the sides.
+fn wide(w: World, least: float) requires least >= 0.0 { put_at(w.camera, 14, least) }
+
+# Dragging goes round what the camera looks at, the wheel or two fingers go nearer (in a flat view: show less of it). Call it in every frame.
 fn orbit(w: World) {
   let t = target_of(w)
   let d = sub(eye_of(w), t)
@@ -736,8 +745,11 @@ fn orbit(w: World) {
     let k = 2.0 * pi() / max(1.0, at(w.mouse, 8))
     let turn = atan2(d.x, d.z) - at(w.mouse, 3) * k
     let up = atan2(d.y, root(d.x * d.x + d.z * d.z)) + at(w.mouse, 4) * k
-    let u = max(0.0 - 1.55, min(1.55, up))
-    let r = max(at(w.camera, 10) * 2.0, min(at(w.camera, 11) * 0.9, far * exp(at(w.mouse, 5) * 0.001)))
+    let u = max(-1.55, min(1.55, up))
+    let nearer = exp(at(w.mouse, 5) * 0.001)
+    let high = at(w.camera, 12)
+    if high > 0.0 { put_at(w.camera, 12, max(0.0001, high * nearer)) }      # in a flat view going nearer changes nothing: less of it fits instead
+    let r = if high > 0.0 { far } else { max(at(w.camera, 10) * 2.0, min(at(w.camera, 11) * 0.9, far * nearer)) }
     eye(w, t.x + r * cos(u) * sin(turn), t.y + r * sin(u), t.z + r * cos(u) * cos(turn))
   }
 }
@@ -771,13 +783,13 @@ fn settle(w: World) { try { arrange(w) } else { }; matrices(w) }
 fn arrange(w: World) <fails> {
   if w.flags[0] == 0 { return }
   let n = len(w.parent)
-  let deep = array(n, 0 - 1)
+  let deep = array(n, -1)
   var most = 0
   let trail: [int] = []
   for i in 0..n {
     var j = i
     while j >= 0 && (deep[j] or 0) < 0 { push(trail, j); j = w.parent[j] }
-    var d = if j < 0 { 0 - 1 } else { deep[j] }
+    var d = if j < 0 { -1 } else { deep[j] }
     while len(trail) > 0 { d += 1; let k = pop(trail); deep[k] = d }
     if d > most { most = d }
   }
@@ -799,7 +811,7 @@ fn matrices(w: World) {
   let seen = w.seen
   # (one small `try` for each thing: then nothing has to be noted down for undoing)
   for i in w.order {
-    let up = parent[i] or 0 - 1
+    let up = parent[i] or -1
     let see = if up < 0 { shown[i] or 0 } else { (shown[i] or 0) * ((seen[up] or 0) & 1) }
     try { seen[i] = see } else { }
     # (2: it moved in this frame, so what's in it has to move too)
@@ -849,12 +861,12 @@ fn within(m: [float], i: int, up: int) {
 
 # A view from a place along f, with r to the right and u up, as the graphics card wants it.
 fn view_to(m: [float], from: V3, r: V3, u: V3, f: V3) {
-  set3(m, 0, v3(r.x, u.x, 0.0 - f.x)); set3(m, 4, v3(r.y, u.y, 0.0 - f.y)); set3(m, 8, v3(r.z, u.z, 0.0 - f.z))
-  set3(m, 12, v3(0.0 - dot(r, from), 0.0 - dot(u, from), dot(f, from)))
+  set3(m, 0, v3(r.x, u.x, -f.x)); set3(m, 4, v3(r.y, u.y, -f.y)); set3(m, 8, v3(r.z, u.z, -f.z))
+  set3(m, 12, v3(-dot(r, from), -dot(u, from), dot(f, from)))
   put_at(m, 15, 1.0)
 }
 # Which way is to the right when looking along f.
-fn right_of(f: V3, up: V3) -> V3 { let r = cross(f, up); if dot(r, r) < 0.0000000001 { unit(cross(f, v3(0.0001, up.y, 0.0 - 1.0))) } else { unit(r) } }
+fn right_of(f: V3, up: V3) -> V3 { let r = cross(f, up); if dot(r, r) < 0.0000000001 { unit(cross(f, v3(0.0001, up.y, -1.0))) } else { unit(r) } }
 fn times(a: [float], b: [float]) -> [float] {
   let m = array(16, 0.0)
   for c in 0..4 { for r in 0..4 { put_at(m, 4 * c + r, at(a, r) * at(b, 4 * c) + at(a, 4 + r) * at(b, 4 * c + 1) + at(a, 8 + r) * at(b, 4 * c + 2) + at(a, 12 + r) * at(b, 4 * c + 3)) } }
@@ -865,26 +877,27 @@ fn aim(w: World) {
   let c = w.camera
   let from = eye_of(w)
   let f0 = unit(sub(target_of(w), from))
-  let f = if dot(f0, f0) == 0.0 { v3(0.0, 0.0, 0.0 - 1.0) } else { f0 }
+  let f = if dot(f0, f0) == 0.0 { v3(0.0, 0.0, -1.0) } else { f0 }
   let r = right_of(f, point(c, 2))
   view_to(w.view, from, r, cross(r, f), f)
   let near = at(c, 10)
   let far = at(c, 11)
-  let wide = max(0.0001, at(c, 13))
-  let flat = at(c, 12)
+  let aspect = max(0.0001, at(c, 13))
+  let more = max(1.0, at(c, 14) / aspect)      # (see `wide`)
+  let flat = at(c, 12) * more
   for i in 0..16 { put_at(w.proj, i, 0.0) }
   if flat > 0.0 {
-    put_at(w.proj, 0, 2.0 / (flat * wide)); put_at(w.proj, 5, 2.0 / flat); put_at(w.proj, 10, 0.0 - 2.0 / (far - near)); put_at(w.proj, 14, 0.0 - (far + near) / (far - near)); put_at(w.proj, 15, 1.0)
+    put_at(w.proj, 0, 2.0 / (flat * aspect)); put_at(w.proj, 5, 2.0 / flat); put_at(w.proj, 10, -2.0 / (far - near)); put_at(w.proj, 14, -(far + near) / (far - near)); put_at(w.proj, 15, 1.0)
   } else {
     let half = at(c, 9) * pi() / 360.0
-    let t = cos(half) / sin(half)
-    put_at(w.proj, 0, t / wide); put_at(w.proj, 5, t); put_at(w.proj, 10, 0.0 - (far + near) / (far - near)); put_at(w.proj, 11, 0.0 - 1.0); put_at(w.proj, 14, 0.0 - 2.0 * far * near / (far - near))
+    let t = cos(half) / sin(half) / more
+    put_at(w.proj, 0, t / aspect); put_at(w.proj, 5, t); put_at(w.proj, 10, -(far + near) / (far - near)); put_at(w.proj, 11, -1.0); put_at(w.proj, 14, -2.0 * far * near / (far - near))
   }
   # the six sides of what the camera sees
   let m = times(w.proj, w.view)
   for p in 0..6 {
     let k = p / 2
-    let s = if p % 2 == 0 { 1.0 } else { 0.0 - 1.0 }
+    let s = if p % 2 == 0 { 1.0 } else { -1.0 }
     let x = at(m, 3) + s * at(m, k)
     let y = at(m, 7) + s * at(m, 4 + k)
     let z = at(m, 11) + s * at(m, 8 + k)
@@ -897,7 +910,7 @@ fn aim(w: World) {
 fn point_at(xs: [float], i: int) -> V3 { v3(at(xs, i), at(xs, i + 1), at(xs, i + 2)) }
 # The view from the sun, with the numbers from 0.0 to 1.0. It moves in steps of one dot, so that the edges of shadows don't crawl.
 fn shine(w: World, to: V3, reach: float) {
-  let f = scale(to, 0.0 - 1.0)
+  let f = scale(to, -1.0)
   let r = right_of(f, v3(0.0, 1.0, 0.0))
   let u = cross(r, f)
   let t = target_of(w)
@@ -953,7 +966,7 @@ fn gather(w: World, from: int, shadow: bool) -> int {
   let p = if shadow { sun_walls(w) } else { w.planes }
   var out = 0
   for i in 0..len(kind) {
-    let k = kind[i] or 0 - 1
+    let k = kind[i] or -1
     if k < 0 || ((seen[i] or 0) & 1) == 0 { continue }
     let sort_ = sorts[k] or 0
     var now = 1                              # (3: it's in this run)
@@ -1005,7 +1018,7 @@ fn gather(w: World, from: int, shadow: bool) -> int {
 fn sun_walls(w: World) -> [float] {
   let l = w.shade
   let out: [float] = []
-  for c in 0..2 { for s in [1.0, 0.0 - 1.0] {
+  for c in 0..2 { for s in [1.0, -1.0] {
     let v = v3(at(l, c) * s, at(l, 4 + c) * s, at(l, 8 + c) * s)
     let d = max(0.000000001, length(v))
     push(out, v.x / d); push(out, v.y / d); push(out, v.z / d)
@@ -1036,12 +1049,12 @@ fn glassy(w: World, from: int) <fails> {
   let keys: [int] = []
   for i in w.clear {
     let p = point_at(w.matrix, 12 * i + 9)
-    let deep = 0.0 - (at(w.view, 2) * p.x + at(w.view, 6) * p.y + at(w.view, 10) * p.z + at(w.view, 14))
+    let deep = -(at(w.view, 2) * p.x + at(w.view, 6) * p.y + at(w.view, 10) * p.z + at(w.view, 14))
     push(keys, floor((1.0 - max(0.0, min(1.0, deep / far))) * 1000000.0) * 4194304 + i)
   }
   sort(keys)
   room(w, from + n)
-  var was = 0 - 1
+  var was = -1
   var start = from
   for j in 0..n {
     let i = keys[j] % 4194304
@@ -1065,7 +1078,7 @@ fn pick(w: World, x: float, y: float) -> Hit {
   let c = w.camera
   let r = v3(at(w.view, 0), at(w.view, 4), at(w.view, 8))
   let u = v3(at(w.view, 1), at(w.view, 5), at(w.view, 9))
-  let f = v3(0.0 - at(w.view, 2), 0.0 - at(w.view, 6), 0.0 - at(w.view, 10))
+  let f = v3(-at(w.view, 2), -at(w.view, 6), -at(w.view, 10))
   let across = scale(r, over(x, at(w.proj, 0)))
   let up = scale(u, over(y, at(w.proj, 5)))
   if at(c, 12) > 0.0 { return ray(w, add(eye_of(w), add(across, up)), f) }
@@ -1074,9 +1087,9 @@ fn pick(w: World, x: float, y: float) -> Hit {
 # The first thing that a ray from a place in a direction meets.
 fn ray(w: World, from: V3, along: V3) -> Hit {
   let d = unit(along)
-  var best = Hit { thing: 0 - 1, far: 1.0 / 0.0, place: from, out: v3(0.0, 0.0, 0.0) }
+  var best = Hit { thing: -1, far: 1.0 / 0.0, place: from, out: v3(0.0, 0.0, 0.0) }
   for i in 0..len(w.kind) {
-    if (w.kind[i] or 0 - 1) < 0 || (w.seen[i] or 0) == 0 { continue }
+    if (w.kind[i] or -1) < 0 || (w.seen[i] or 0) == 0 { continue }
     let h = meets(w, i, from, d, best.far) or best
     if h.far < best.far { best = h }
   }
@@ -1128,5 +1141,5 @@ fn meets(w: World, i: int, from: V3, d: V3, before: float) -> Hit <fails> {
   }
   if near == before { fail }
   let out = add(add(scale(bc, n.x), scale(ca, n.y)), scale(ab, n.z))
-  Hit { thing: i, far: near, place: add(from, scale(d, near)), out: unit(if det < 0.0 { scale(out, 0.0 - 1.0) } else { out }) }
+  Hit { thing: i, far: near, place: add(from, scale(d, near)), out: unit(if det < 0.0 { scale(out, -1.0) } else { out }) }
 }

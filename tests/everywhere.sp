@@ -16,7 +16,7 @@ three.put(w, 40, 2)
 three.shadows(w, three.sun(w, 0xffffff, 2.0, 1.0, 2.0, 3.0), 6.0)
 three.eye(w, 6.0, 5.0, 9.0)
 # (sines may differ in their last digit from machine to machine)
-fn short(x: float) -> float { if x > 1000000.0 { 0.0 - 1.0 } else { round(x * 1000000.0) / 1000000.0 } }
+fn short(x: float) -> float { if x > 1000000.0 { -1.0 } else { round(x * 1000000.0) / 1000000.0 } }
 for k in 0..3 {
   three.spin(w, 40, three.v3(0.0, 1.0, 0.3), 0.4)
   three.prepare(w)
