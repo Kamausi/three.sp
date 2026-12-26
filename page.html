@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>/*TITLE*/</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{height:100%;margin:0}
+body{background:#101418;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#oops{position:fixed;inset:auto 16px 16px;margin:0;padding:12px 14px;border-radius:10px;background:#fff;color:#111;font:16px/1.4 system-ui,sans-serif}
+</style></head><body>
+<canvas id="view" tabindex="0" role="img" aria-label="A 3D scene"></canvas><p id="oops" hidden></p>
+<script type="module">
+/*PROGRAM*/
+/*HOST*/
+const complain = (m) => { const p = document.getElementById('oops'); p.hidden = false; p.textContent = m; };
+try {
+  const { fns } = await openScene(), scene = threeHost(document.getElementById('view'), fns, fns.start(), complain);
+  window.scene = scene; if (scene && location.hash !== '#keep') scene.start();
+} catch (e) { complain(String(e && e.message || e)); throw e; }
+</script>
+</body></html>
