@@ -30,6 +30,7 @@
 | `mesh.visible = false` | `three.show(w, m, false)` |
 | `mesh.lookAt(x, y, z)` | `three.face(w, m, x, y, z)` |
 | `mesh.getWorldPosition(v)` | `three.where(w, m)` |
+| `mesh.matrixWorld` | `three.matrix_of(w, m)`: 12 numbers, without the row that never changes |
 | `new THREE.DirectionalLight(color, 3)` | `three.sun(w, color, 3.0, x, y, z)` |
 | `sun.castShadow = true` | `three.shadows(w, sun, reach)` |
 | `new THREE.PointLight(color, 5)` | `three.lamp(w, color, 5.0, x, y, z, reach)` |
@@ -37,7 +38,7 @@
 | `new THREE.HemisphereLight(above, below, 1)` | `three.hemisphere(w, above, below, 1.0)` |
 | `scene.background`, `scene.fog` | `three.background`, `three.sky`, `three.fog` |
 | `renderer.toneMapping = THREE.ACESFilmicToneMapping` | `three.film(w, 1.0)` |
-| `raycaster.intersectObject(scene, true)[0]` | `three.pick(w, x, y)` |
+| `raycaster.intersectObject(scene, true)[0]` | `three.pick(w, x, y)`; it also finds things that are sheared (turned, in a group that's stretched one way), which three.js can miss |
 | `q.slerp(r, t)` | `three.between(q, r, t)` |
 
 Two things are different. A shape or a paint is made once and can't be thrown away, so make them in `start`, not in `frame`. And

@@ -36,17 +36,17 @@ Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a br
 
 **The same picture.** Six scenes (sun, lamp, spotlight, fog, film look, flat view) drawn by both are 0.03 to 0.06 out of 255 apart on average. All shapes have the same corners in the same order, and matrices, views and taps give the same numbers ([tests](tests)).
 
-**Two to three and a half times faster, unless you group by hand.** Things that share a shape and a paint are drawn in one go by themselves. In three.js you have to do that yourself, with `InstancedMesh`; do it, and three.js is about two to three times as fast as three.sp. The page's own time for one frame in which every cube turns, in Chromium:
+**Four to eighteen times faster, and not slower than three.js grouped by hand.** Things that share a shape and a paint are drawn in one go by themselves. In three.js you have to do that yourself, with `InstancedMesh`. The page's own time for one frame in which every cube turns:
 
 | Cubes | three.sp | three.js | three.js, grouped by hand |
 |---|---|---|---|
-| 1,000 | 0.7 ms | 1.4 ms | 0.4 ms |
-| 10,000 | 3.3 ms | 11.3 ms | 1.5 ms |
-| 50,000 | 17.0 ms | 60.3 ms | 6.1 ms |
+| 1,000 | 0.3 ms | 1.2 ms | 0.3 ms |
+| 10,000 | 1.0 ms | 10.4 ms | 1.5 ms |
+| 50,000 | 3.3 ms | 58.8 ms | 6.3 ms |
 
 What the graphics card does after that isn't in these times: they were taken on a machine without one. three.sp also leaves out what's outside the view, which the hand-grouped one doesn't. Try it: `node tests/speed.js`.
 
-**Smaller.** The scene above is one file of 178 KB, or 55 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
+**Smaller.** The scene above is one file of 183 KB, or 60 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
 
 **It does less.** three.js can do far more. This isn't there yet:
 
@@ -59,6 +59,25 @@ What the graphics card does after that isn't in these times: they were taken on 
 
 A browser without WebGL 2 shows a message instead of the scene.
 
+## How it compares with C
+
+[bench/](bench) holds eight kinds of work for a 3D library, written with care in C, C++, Objective-C and C# as well. Milliseconds for the frame in the middle, 50,000 things, one thread. C is built by clang and gcc at three levels each, and the quickest counts. WebAssembly is what a browser runs; it was timed in Node, which has Chrome's engine:
+
+| 50,000 things | three.sp | C | three.sp as WebAssembly | C as WebAssembly |
+|---|---:|---:|---:|---:|
+| every thing turns | **1.07** | 1.39 | **1.69** | 2.87 |
+| every thing moves, four shapes | **1.08** | **1.08** | **1.17** | 1.54 |
+| groups of 49 turn | **0.77** | 0.87 | **0.92** | 1.49 |
+| only the camera moves | **0.35** | 0.57 | **0.36** | 0.80 |
+| see-through, sorted by depth | **0.92** | 1.19 | **1.63** | 1.70 |
+| a new scene | **1.87** | 3.89 | 2.62 | **2.09** |
+| a knot and a ball, 80,000 corners | 2.13 | **1.47** | **1.50** | 2.52 |
+| 100 rays, 1,000 knots | **0.34** | 3.50 | **0.55** | 6.41 |
+
+Not ahead yet: natively, things that move are level with C, and making a knot and a ball anew takes longer. As WebAssembly, a whole new scene does.
+
+That's only partly the language. three.sp keeps every x in one list, every y in another and so on, so Sprout works on eight things at once (two in WebAssembly), sines and what's in view included. The C programs keep a thing's x, y and z side by side, as is usual. And some of it is the method: a tap asks a ball round every 32 triangles before the triangles. C written by hand with vector instructions is quicker still: it needs 0.5 to 0.7 ms for the first kind. [All languages, and how it's measured](bench/README.md).
+
 ## What there is
 
 If you know three.js, start with [the same things in both](docs/from-three.md).
@@ -69,7 +88,7 @@ Every thing in a scene has a number, which `mesh` and `group` give back. Colours
 |---|---|
 | Shapes | `box` `box_of` `plane` `sphere` `circle` `ring` `cylinder` `cone` `capsule` `torus` `torus_knot` `lathe` `tetrahedron` `octahedron` `dodecahedron` `icosahedron` `custom` `lines` `grid` |
 | Paints | `paint` (real), `matt`, `unlit`; `rough` `metal` `glow` `solid` `both_sides` `recolor`; `picture` `checks` `wrap` |
-| Things | `mesh` `group` `put` (in a group); `place` `move` `turn` `spin` `face` `size` `show` `tint` `reshape` `repaint`; `where` `place_of` `get_turn` `set_turn` `is_in` |
+| Things | `mesh` `group` `put` (in a group); `place` `move` `turn` `spin` `face` `size` `show` `tint` `reshape` `repaint`; `where` `place_of` `matrix_of` `get_turn` `set_turn` `is_in` |
 | Lights | `ambient` `hemisphere` `sun` `lamp` `spot`; `move_light` `dim` `shadows` |
 | Round the scene | `background` `sky` `fog` `film` |
 | Camera | `eye` `look_at` `lens` `flat_lens` `wide` (for phones held upright) `orbit`; `eye_of` `target_of` |

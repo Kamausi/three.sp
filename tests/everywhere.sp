@@ -15,17 +15,19 @@ for i in 0..60 {
 three.put(w, 40, 2)
 three.shadows(w, three.sun(w, 0xffffff, 2.0, 1.0, 2.0, 3.0), 6.0)
 three.eye(w, 6.0, 5.0, 9.0)
-# (sines may differ in their last digit from machine to machine)
+# (roots of cubes and angles may differ in their last digit from machine to machine)
 fn short(x: float) -> float { if x > 1000000.0 { -1.0 } else { round(x * 1000000.0) / 1000000.0 } }
+# all numbers of 32 bits in some bytes, as one
+fn sum(b: bytes, many: int) -> float { var t = 0.0; for i in 0..many { t = t * 0.999 + (read_f32(b, 4 * i) or 0.0) }; t }
+# how many things are drawn: a list of theirs is as long as it ever had to be
+fn drawn(w: three.World) -> int { var most = 0; for i in 0..len(w.runs) / 7 { most = max(most, (w.runs[7 * i + 4] or 0) + (w.runs[7 * i + 5] or 0)) }; most }
 for k in 0..3 {
   three.spin(w, 40, three.v3(0.0, 1.0, 0.3), 0.4)
   three.prepare(w)
-  var t = 0.0
-  for x in w.drawn { t = t * 0.999 + x }
-  print(w.runs, w.flags, short(t))
+  print(w.runs, w.flags, drawn(w), short(sum(w.drawn[0] or new_bytes(0), 16 * drawn(w))))
   let h = three.pick(w, 0.05 * float(k), 0.0)
   print(h.thing, short(h.far), short(h.place.x), short(h.out.y))
 }
 var t = 0.0
-for x in w.verts { t = t * 0.999 + x }
-print(short(t), len(w.verts), len(w.tris))
+for b in w.verts { t = t * 0.999 + sum(b, len(b) / 4) }
+print(short(t), len(w.verts), w.shapes, len(w.tris))

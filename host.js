@@ -113,10 +113,10 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
     return out;
   };
 
-  let main, back, shape, corners, sides, things, quads, shadowMap, shadowView, pictures, sent, grown;
+  let main, back, shape, corners, sides, things, quads, shadowMap, shadowView, pictures, sent, room, grown;
   // everything the graphics card holds: made at the start, and again if it was lost
   const setUp = () => {
-    main = program(VERT, FRAG); back = program(...BACK); pictures = []; sent = [-1, -1]; grown = 0;
+    main = program(VERT, FRAG); back = program(...BACK); pictures = []; sent = 0; room = [0, 0]; grown = 0;
     shape = gl.createVertexArray(); quads = gl.createVertexArray(); corners = gl.createBuffer(); sides = gl.createBuffer(); things = gl.createBuffer();
     gl.bindVertexArray(shape); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sides);
     [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([i, n, at]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, at); });
@@ -133,11 +133,15 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
   let small = new Float32Array(1024);
   const narrow = (list) => { if (small.length < list.length) small = new Float32Array(list.length * 2); small.set(list); return small.subarray(0, list.length); };
   const upload = () => {
-    const v = world.verts, t = world.tris;
-    if (v.length !== sent[0] || t.length !== sent[1]) {
-      sent = [v.length, t.length]; gl.bindVertexArray(shape);
-      gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, narrow(v.view()), gl.STATIC_DRAW);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(t.view(), Number), gl.STATIC_DRAW);
+    // The corners and sides of all shapes, one shape after the other, just as they lie in the program's memory. If new shapes don't fit behind the others, all get more room.
+    if (world.verts.length !== sent) {
+      const lists = [[gl.ARRAY_BUFFER, corners, world.verts], [gl.ELEMENT_ARRAY_BUFFER, sides, world.tris]].map(([kind, buffer, l]) => [kind, buffer, Array.from({ length: l.length }, (_, i) => l.at(i))]);
+      const sizes = lists.map(([, , l]) => l.reduce((n, b) => n + b.length, 0)), again = sizes.some((n, k) => n > room[k]); gl.bindVertexArray(shape);
+      lists.forEach(([kind, buffer, l], k) => {
+        gl.bindBuffer(kind, buffer); if (again) gl.bufferData(kind, room[k] = sent ? 2 * sizes[k] : sizes[k], gl.STATIC_DRAW);
+        let at = 0; l.forEach((b, i) => { if (again || i >= sent) gl.bufferSubData(kind, at, b.view()); at += b.length; });
+      });
+      sent = world.verts.length;
     }
     const about = world.pictures.view(); if (about.length / 3 === pictures.length) return;
     const pixels = world.pixels.view(); gl.activeTexture(gl.TEXTURE0);
@@ -161,11 +165,14 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
     upload();
     // copies, because a list's numbers are only there until the next call into the program
     const runs = Array.from(world.runs.view(), Number), paints = Array.from(world.paints.view()), look = Array.from(world.look.view()), camera = Array.from(world.camera.view());
-    const lamps = Array.from(world.lights.view()).slice(0, LIGHTS * 16), drawn = narrow(world.drawn.view()), used = runs.length ? (runs[runs.length - 3] + runs[runs.length - 2]) * 16 : 0;
+    const lamps = Array.from(world.lights.view()).slice(0, LIGHTS * 16), drawn = world.drawn.at(0).view();
     const u = main.u; gl.useProgram(main.p); gl.bindVertexArray(shape); gl.bindBuffer(gl.ARRAY_BUFFER, things);
-    if (grown < drawn.length) grown = Math.ceil(drawn.length * 1.5);
-    gl.bufferData(gl.ARRAY_BUFFER, grown * 4, gl.DYNAMIC_DRAW);      // (a new one every time: the graphics card may still be busy with the last)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, drawn, 0, used);
+    if (grown < drawn.length) grown = drawn.length;
+    gl.bufferData(gl.ARRAY_BUFFER, grown, gl.DYNAMIC_DRAW);      // (a new one every time: the graphics card may still be busy with the last)
+    for (let i = 0; i < runs.length;) {      // each kind of thing has room for all of its things, so where some aren't in view there's a gap: only small ones go along
+      const from = runs[i + 4]; let to = from + runs[i + 5]; for (i += 7; i < runs.length && runs[i + 4] <= to + 64; i += 7) to = runs[i + 4] + runs[i + 5];
+      gl.bufferSubData(gl.ARRAY_BUFFER, from * 64, drawn, from * 64, (to - from) * 64);
+    }
     common(u, look, camera);
     gl.uniformMatrix4fv(u.shade, false, narrow(world.shade.view())); gl.uniform3f(u.eye, camera[0], camera[1], camera[2]);
     const V = world.view.view(); gl.uniform3f(u.ahead, -V[2], -V[6], -V[10]);

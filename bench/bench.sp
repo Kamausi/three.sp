@@ -103,7 +103,7 @@ fn drawn(w: three.World) -> float {
     let many = w.runs[7 * r + 5] or 0
     for j in 0..many {
       var t = 0.0
-      for k in 0..16 { t += (w.drawn[16 * (from + j) + k] or 0.0) * float(k + 1) }
+      for k in 0..16 { t += (try { read_f32(w.drawn[0], 64 * (from + j) + 4 * k) } else { 0.0 }) * float(k + 1) }
       s += t * float(1 + j % 7)
     }
   }
@@ -111,8 +111,8 @@ fn drawn(w: three.World) -> float {
 }
 fn corners(w: three.World) -> float {
   var s = 0.0
-  for i in 0..len(w.verts) { s += (w.verts[i] or 0.0) * float(i % 8 + 1) }
-  for t in w.tris { s += float(t % 1000) }
+  for v in w.verts { for i in 0..len(v) / 4 { s += (read_f32(v, 4 * i) or 0.0) * float(i % 8 + 1) } }
+  for t in w.tris { for i in 0..len(t) / 4 { s += float((read_i32(t, 4 * i) or 0) % 1000) } }
   s + (w.balls[3] or 0.0)
 }
 

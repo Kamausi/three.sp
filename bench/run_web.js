@@ -11,7 +11,7 @@ const text = fs.readFileSync(path.join(__dirname, 'bench.sp'), 'utf8'), src = te
   for (const [name, [start, frame, share = 1]] of Object.entries(work)) {
     if (only && only !== name) continue;
     let w = start(), answer, time = 0; const ms = [], many = Math.min(all, Math.floor(all / share) + (share > 1 ? 1 : 0));
-    for (let k = 0; k < many; k++) { time += 0.016; const t = performance.now(), got = frame(w, time); ms.push(performance.now() - t); if (name === 'make' || name === 'shapes') w = got; else if (name === 'pick') answer = got; }
+    for (let k = 0; k < many; k++) { time += 0.016; const t = performance.now(); if (w && (name === 'make' || name === 'shapes')) w.free(); const got = frame(w, time); ms.push(performance.now() - t); if (name === 'make' || name === 'shapes') w = got; else if (name === 'pick') answer = got; }
     ms.sort((a, b) => a - b); if (name === 'shapes') answer = f.corners(w); else if (name !== 'pick') answer = f.drawn(w);
     console.log(name, ms[0].toFixed(4), ms[ms.length >> 1].toFixed(4), Number(answer).toPrecision(7));
   }

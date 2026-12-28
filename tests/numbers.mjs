@@ -41,6 +41,16 @@ fn view(w: three.World, e: [float], t: [float], wide: float, flat: float, least:
   three.prepare(w)
 }
 fn pick(w: three.World, x: float, y: float) -> [float] { let h = three.pick(w, x, y); [float(h.thing), h.far, h.place.x, h.place.y, h.place.z, h.out.x, h.out.y, h.out.z] }
+fn matrices(w: three.World) -> [float] { let all: [float] = []; for i in 0..len(w.kind) { for x in three.matrix_of(w, i) { push(all, x) } } all }
+# one change to one thing
+fn change(w: three.World, what: int, i: int, v: [float]) {
+  let x = v[0] or 0.0; let y = v[1] or 0.0; let z = v[2] or 0.0; let k = floor(v[3] or 0.0)
+  if what == 0 { three.place(w, i, x, y, z) } else if what == 1 { three.move(w, i, x, y, z) } else if what == 2 { three.size(w, i, x, y, z) } else if what == 3 { three.turn(w, i, x, y, z) }
+  else if what == 4 { three.spin(w, i, three.v3(x, y, z), 0.7) } else if what == 5 { three.show(w, i, k == 1) } else if what == 6 { three.put(w, k, i) } else if what == 7 { three.tint(w, i, k) }
+  else if what == 8 { three.reshape(w, i, k) } else { three.repaint(w, i, k) }
+}
+fn new_group(w: three.World) -> int { three.group(w) }
+fn glass(w: three.World, p: int) { three.solid(w, p, 0.5) }
 fn color(c: int) -> [float] { let v = three.color_of(c); [v.x, v.y, v.z] }
 fn mesh(w: three.World, shape: int, paint: int) -> int { three.mesh(w, shape, paint) }
 fn new_paint(w: three.World) -> int { three.paint(w, 0x123456) }
@@ -57,13 +67,19 @@ fn wheel(w: three.World, by: float, flat: float) -> [float] {
 const modules = { three: fs.readFileSync(path.join(root, 'three.sp'), 'utf8') }, errors = S.compile(src, { modules, wasm: false }).errors;
 if (errors.length) { console.log(errors.map((e) => S.report(src, e, 'test.sp', modules)).join('\n')); process.exit(1); }
 const { fns, skipped } = await S.open(src, { modules }); if (skipped && skipped.length) { console.log(skipped); process.exit(1); }
+// the numbers that go to the graphics card: 16 for each thing, of 32 bits, 1024 things in a piece. Twelve of them are its matrix
+const rowsOf = (w, many) => { const all = []; for (let i = 0; i < many; i++) { const b = w.rows.at(i >> 10).view(), r = new Float32Array(b.buffer, b.byteOffset + 64 * (i & 1023), 12); all.push(...r); } return all; };
 const w = fns.world(), ids = [];
 shapes.forEach(([name, g], i) => {
-  const v0 = w.verts.length / 8, t0 = w.tris.length, id = ids[i] = Number(fns[`s${i}`](w)), v = w.verts.read().slice(v0 * 8), t = Array.from(w.tris.read().slice(t0), (x) => Number(x) - v0), n = v.length / 8;
+  const id = ids[i] = Number(fns[`s${i}`](w)), v = Array.from(new Float32Array(w.verts.at(id).read().buffer)), n = v.length / 8, first = Number(w.shapes.read()[4 * id + 3]), t = Array.from(new Int32Array(w.tris.at(id).read().buffer), (x) => x - first);
   const want = []; for (let k = 0; k < g.attributes.position.count; k++) want.push(...['position', 'normal'].flatMap((a) => [0, 1, 2].map((j) => g.attributes[a].array[3 * k + j])), g.attributes.uv.array[2 * k], g.attributes.uv.array[2 * k + 1]);
   ok(`${name} corners`, near(v, want, 2e-6)); ok(`${name} triangles`, near(t, g.index ? [...g.index.array] : [...Array(n).keys()], 0));
   g.computeBoundingSphere(); const b = w.balls.read().slice(4 * id); ok(`${name} ball`, b[3] > g.boundingSphere.radius * 1.2 + 1e-6 ? `radius ${b[3]}, three.js has ${g.boundingSphere.radius}` : '');
 });
+
+// three.js asks first whether a ray meets a ball around the thing, and that ball is too small for what's sheared (turned, in a group that's wider than high):
+// it overlooks some of those. Here it has to look at every triangle
+for (const [, g] of shapes) g.boundingSphere.radius = Infinity;
 
 // a forest of things in each other
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, r = (a, b) => a + (b - a) * rnd();
@@ -82,8 +98,8 @@ const views = [[[0, 3, 30], [0, 0, 0], 1.5, 0], [[12, -9, 4], [1, 2, 3], 0.6, 0]
 for (const [eye, to, wide, flat, least = 0] of views) {   // (least: what a narrow screen has to show at least, by a wider angle)
   const more = Math.max(1, least / wide), high = flat * more, angle = more === 1 ? 50 : Math.atan(Math.tan(25 * Math.PI / 180) * more) * 360 / Math.PI;
   const cam = flat ? new T.OrthographicCamera(-high * wide / 2, high * wide / 2, high / 2, -high / 2, 0.1, 200) : new T.PerspectiveCamera(angle, wide, 0.1, 200); cam.position.set(...eye); cam.lookAt(...to); cam.updateMatrixWorld(); scene.updateMatrixWorld(); fns.view(w, eye, to, wide, flat, least);
-  const all = w.matrix.read(), want = things.flatMap((m) => { const e = m.matrixWorld.elements; return [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[12], e[13], e[14]]; });
-  ok(`view from ${eye}: things`, near(all, want, 1e-9)); ok(`view from ${eye}: camera`, near(w.view.read(), cam.matrixWorldInverse.elements, 1e-9)); ok(`view from ${eye}: lens`, near(w.proj.read(), cam.projectionMatrix.elements, 1e-9));
+  const all = fns.matrices(w).read(), want = things.flatMap((m) => { const e = m.matrixWorld.elements; return [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[12], e[13], e[14]]; });
+  ok(`view from ${eye}: things`, near(all, want, 1e-9)); ok(`view from ${eye}: what's drawn`, near(rowsOf(w, things.length), want, 2e-6)); ok(`view from ${eye}: camera`, near(w.view.read(), cam.matrixWorldInverse.elements, 1e-9)); ok(`view from ${eye}: lens`, near(w.proj.read(), cam.projectionMatrix.elements, 1e-9));
   // nothing that three.js draws may be missing
   const f = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), runs = Array.from(w.runs.read(), Number); let drawn = 0; for (let i = 0; i < runs.length; i += 7) drawn += runs[i + 5];
   const v = new T.Vector3(), really = things.filter((m) => { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (f.containsPoint(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld))) return true; }).length;
@@ -103,6 +119,44 @@ for (let k = 0; k < 50; k++) { const a = [r(-3, 3), r(-3, 3), r(-3, 3)], b = k %
 const g = fns.world(), kinds = new Map(), has = [], kindOf = (s, p) => { const k = `${s} ${p}`; if (!kinds.has(k)) kinds.set(k, kinds.size); return kinds.get(k); }; for (const s of [0, 3, 6, 9]) fns[`s${s}`](g); for (let i = 0; i < 12; i++) fns.new_paint(g);
 for (let i = 0; i < 300; i++) { const s = Math.floor(rnd() * 4), p = Math.floor(rnd() * rnd() * 12), id = Math.floor(rnd() * has.length), how = has.length < 9 ? 0 : i % 3; if (how === 0) { fns.mesh(g, s, p); has.push([s, p, kindOf(s, p)]); } else { fns[how === 1 ? 'reshape' : 'repaint'](g, id, how === 1 ? s : p); has[id][how - 1] = how === 1 ? s : p; has[id][2] = kindOf(...has[id]); } }
 ok('kinds of things', near(Array.from(g.kind.read(), Number), has.map((h) => h[2]), 0)); ok('their shapes and paints', near(Array.from(g.kinds.read(), Number), [...kinds.keys()].flatMap((k) => k.split(' ').map(Number)), 0));
+// a crowd that changes from frame to frame: 3000 things, many of them in groups. Every row for the graphics card, what's drawn, and in which order
+{
+  const c = fns.world(), scene = new T.Scene(), all = [], N = 3000, used = [0, 3, 6, 10, 16], colors = new Map(), light = new Map([...Array(256).keys()].map((b) => [Math.fround(b / 255 <= 0.04045 ? b / 255 / 12.92 : Math.pow((b / 255 + 0.055) / 1.055, 2.4)), b]));
+  for (const s of used) fns[`s${s}`](c); for (let i = 0; i < 6; i++) { fns.new_paint(c); if (i > 3) fns.glass(c, i); }
+  const paintColor = (i, col) => { if (all[i].color !== undefined) colors.delete(all[i].color); all[i].color = col; colors.set(col, i); fns.change(c, 7, i, [0, 0, 0, col]); }; let nextColor = 1;
+  const add = () => {
+    const i = all.length, group = rnd() < 0.06, m = new T.Object3D(), s = Math.floor(rnd() * used.length), p = Math.floor(rnd() * 6); scene.add(m); all.push({ m, group, s, p, size: [1, 1, 1] }); if (Number(group ? fns.new_group(c) : fns.mesh(c, s, p)) !== i) throw new Error('another number'); if (!group) paintColor(i, nextColor++);
+    const v = [r(-40, 40), r(-12, 12), r(-40, 40)]; m.position.set(...v); fns.change(c, 0, i, [...v, 0]); if (i < N / 3) return; if (rnd() < 0.4) change(3, i); if (rnd() < 0.3) change(2, i); if (rnd() < 0.5) change(6, i);
+  };
+  const change = (what, i) => {
+    const q = all[i], m = q.m; let v = [r(-3, 3), r(-3, 3), r(-3, 3), 0];
+    if (what === 0) m.position.set(...v); else if (what === 1) m.position.add(new T.Vector3(...v)); else if (what === 2) { v = [r(0.3, 1.8), r(0.3, 1.8), rnd() < 0.1 ? -1.2 : r(0.3, 1.8), 0]; if (rnd() < 0.2) v = [1, 1, v[2], 0]; m.scale.set(...v); q.size = v.slice(0, 3); } else if (what === 3) m.rotation.set(v[0], v[1], v[2]);
+    else if (what === 4) m.rotateOnAxis(new T.Vector3(...v).normalize(), 0.7); else if (what === 5) { v[3] = rnd() < 0.7 ? 1 : 0; m.visible = v[3] === 1; }
+    else if (what === 6) { let into = rnd() < 0.2 ? -1 : Math.floor(rnd() * all.length); for (let k = 0; into >= 0 && !all[into].group && k < 40; k++) into = (into + 1) % all.length; let up = into < 0 ? null : all[into].m, deep = 0; while (up && up !== m) { up = up.parent; deep++; } if (up || deep > 6) return; (into < 0 ? scene : all[into].m).add(m); v[3] = into; }
+    else if (what === 7) { if (!q.group) paintColor(i, nextColor++); return; } else if (what === 8) { if (q.group) return; q.s = v[3] = Math.floor(rnd() * used.length); } else { if (q.group) return; q.p = v[3] = Math.floor(rnd() * 6); }
+    fns.change(c, what, i, v);
+  };
+  for (let i = 0; i < N / 2; i++) add(); const f32 = (b) => new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4), far = used.map((s) => { const g = shapes[s][1]; g.computeBoundingSphere(); const b = g.boundingSphere; return (b.center.length() + b.radius) * 1.0001; }); let drawnAtAll = 0, seen = new Set();
+  for (let frame = 0; frame < 40; frame++) {
+    if (frame === 13) { const i = all.length, m = new T.Object3D(); all.push({ m, group: false, s: 0, p: 0 }); (all.find((q) => q.group && q.m.visible) || {}).m; scene.add(m); fns.mesh(c, 0, 0); m.position.set(1, 2, 3); fns.change(c, 0, i, [1, 2, 3, 0]); paintColor(i, nextColor++); }      // only one new thing, and nobody's put anywhere
+    if (frame === 3 || frame === 20) while (all.length < (frame === 3 ? N * 0.8 : N)) add(); const what = frame % 10, groups = all.flatMap((q, i) => (q.group ? [i] : []));
+    for (let k = frame % 7 === 4 ? 0 : what > 7 ? 400 : 60; k > 0; k--) change(k % 6 === 0 ? Math.floor(rnd() * 10) : what, k % 3 ? Math.floor(rnd() * all.length) : groups[Math.floor(rnd() * groups.length)]);      // now and then nothing changes at all
+    const turn = frame * 0.4, cam = new T.PerspectiveCamera(50, 1.6, 0.1, 200), away = frame % 3 ? 30 : 150, eye = [away * Math.sin(turn), 6, away * Math.cos(turn)]; cam.position.set(...eye); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); scene.updateMatrixWorld(); fns.view(c, eye, [0, 0, 0], 1.6, 0, 0);
+    const want = all.flatMap(({ m, group }) => { const e = m.matrixWorld.elements; return group ? [] : [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[12], e[13], e[14]]; }), rows = rowsOf(c, all.length), have = all.flatMap(({ group }, i) => (group ? [] : rows.slice(12 * i, 12 * i + 12))); ok(`crowd, frame ${frame}: rows`, near(have, want, 4e-6));
+    const f = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), runs = Array.from(c.runs.read(), Number), d = f32(c.drawn.at(0).view()), drawn = new Map(), place = new T.Vector3(); let wrong = '', deep = Infinity;
+    for (let k = 0; k < runs.length; k += 7) for (let j = 0; j < runs[k + 5]; j++) {
+      const at = 16 * (runs[k + 4] + j), [cr, cg, cb] = [0, 1, 2].map((x) => light.get(d[at + 12 + x])), i = colors.get(cr * 65536 + cg * 256 + cb); if (i === undefined) { wrong = `a row with a colour that nothing has: ${d.slice(at + 12, at + 15)}`; continue; }
+      if (drawn.has(i)) wrong = `thing ${i} twice`; drawn.set(i, 1); const q = all[i]; if (near(d.slice(at, at + 12), rows.slice(12 * i, 12 * i + 12), 0)) wrong = `thing ${i} isn't where its row says`; if (runs[k + 3] !== q.p) wrong = `thing ${i} with paint ${runs[k + 3]}, not ${q.p}`; if (runs[k + 1] !== (shapes[used[q.s]][1].index || shapes[used[q.s]][1].attributes.position).count) wrong = `thing ${i} has another shape`;
+      if ((runs[k + 6] === 2) !== (q.p > 3)) wrong = `thing ${i}: glass comes last`; if (runs[k + 6] === 2) { const z = Math.min(200, Math.max(0, -place.set(d[at + 9], d[at + 10], d[at + 11]).applyMatrix4(cam.matrixWorldInverse).z)); if (z > deep + 1e-3) wrong = `glass that's ${z} away after some that's ${deep} away`; deep = z; }
+    }
+    all.forEach((q, i) => {      // which have to be drawn, and which must not be
+      if (q.group) return; let shown = true, large = 1; for (let m = q.m; m !== scene; m = m.parent) { shown = shown && m.visible; large *= Math.max(...m.scale.toArray().map(Math.abs)); } if (!shown) { if (drawn.has(i)) wrong = `thing ${i} is hidden, but drawn`; return; }
+      place.setFromMatrixPosition(q.m.matrixWorld); const out = Math.min(...f.planes.map((p) => p.distanceToPoint(place))), reach = far[q.s] * large; if (out > 0 && !drawn.has(i)) wrong = `thing ${i} is in view, but not drawn`; if (out < -reach && drawn.has(i)) wrong = `thing ${i} is out of view, but drawn`; if (out < 0 && out > -reach / 1.01 && !drawn.has(i)) wrong = `thing ${i} reaches into view, but isn't drawn`;
+    });
+    ok(`crowd, frame ${frame}: what's drawn`, wrong); drawnAtAll += drawn.size; for (let k = 0; k < runs.length; k += 7) seen.add(runs[k + 6]);
+  }
+  ok('crowd: enough to see', drawnAtAll < 20000 || !seen.has(1) || !seen.has(2) ? `${drawnAtAll} drawn` : '');
+}
 // the wheel: nearer, or in a flat view less of it
 const further = Math.exp(0.3), away = [3, 4, 12]; ok('the wheel', near(fns.wheel(w, 300, 0).read(), [...away.map((x) => x * further), 0])); ok('the wheel in a flat view', near(fns.wheel(w, 300, 10).read(), [...away, 10 * further]));
 for (const c of [0, 0xffffff, 0xff6347, 0x0a0b0c, 0x336699]) ok(`colour ${c}`, near(fns.color(c).read(), new T.Color(c).toArray(), 1e-6));
