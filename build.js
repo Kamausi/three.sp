@@ -54,7 +54,7 @@ function build(src, { name = 'scene.spr', title = 'three.spr', S = compiler(), m
   const plain = (s) => s.replace(/[&<"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '"': '&quot;' })[c]), about = /^#\s*(\S.*)/.exec(src);
   return read('page.html').replace('/*TITLE*/', () => plain(title)).replace('/*ABOUT*/', () => plain(about ? about[1].trim() : 'A 3D scene')).replace('/*PROGRAM*/', () => safe(program)).replace('/*HOST*/', () => safe(hostFor(w.fns)));
 }
-module.exports = { build, rehearse, whole, compiler };
+module.exports = { build, page: build, rehearse, check: rehearse, whole, compiler };      // (`page` and `check` are what `sprout dev` and `sprout build` ask for: see sprout.json)
 
 if (require.main === module) (async () => {
   const [file, out] = process.argv.slice(2);

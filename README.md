@@ -23,14 +23,25 @@ fn frame(w: three.World, time: float, dt: float) {
 }
 ```
 
+## Try it
+
+You need [Node](https://nodejs.org), and Sprout itself:
+
 ```
 git clone https://github.com/Kamausi/Sprout
-git clone https://github.com/Kamausi/three.spr
-cd three.spr
-node build.js examples/shapes.spr                  # makes shapes.html: open it
+export PATH="$PATH:$PWD/Sprout/bin"
 ```
 
-Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a browser.
+Then a scene takes four lines:
+
+```
+sprout new scene three     # a folder with a first scene in it
+cd scene
+sprout dev                 # shows the scene, and anew whenever you save
+sprout build               # makes app.html: one file that runs in any browser with WebGL 2
+```
+
+The picture above is [examples/shapes.spr](examples/shapes.spr): in a copy of this repository, `sprout dev examples/shapes.spr` shows it.
 
 ## How it compares with three.js
 

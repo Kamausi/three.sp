@@ -1,0 +1,18 @@
+# A red knot that turns by itself. Drag to look round.
+import three
+
+fn start() -> three.World {
+  let w = three.world()
+  three.sky(w, 0x4a7fc1, 0xdfe9f2, 0x8a8478)
+  three.film(w, 0.8)
+  three.eye(w, 0.0, 2.0, 6.0)
+  let sun = three.sun(w, 0xffffff, 3.0, 5.0, 10.0, 7.0)
+  three.mesh(w, three.torus_knot(w, 1.0, 0.3, 128, 16, 2, 3), three.paint(w, 0xff6347))
+  w
+}
+
+# What moves. This runs before every picture.
+fn frame(w: three.World, time: float, dt: float) {
+  three.orbit(w)
+  three.turn(w, 0, 0.0, time, 0.0)  # thing number 0
+}

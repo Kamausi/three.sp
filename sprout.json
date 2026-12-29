@@ -1,0 +1,8 @@
+{
+  "name": "three",
+  "about": "3D scenes in a web page",
+  "main": "three.spr",
+  "page": "build.js",
+  "needs": "0.7.0",
+  "start": { "app.spr": "examples/start.spr" }
+}
