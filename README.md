@@ -1,4 +1,4 @@
-# three.sp
+# three.spr
 
 3D scenes in [Sprout](https://github.com/Kamausi/Sprout), after the example of [three.js](https://threejs.org). You write a scene, and get one HTML file that runs in any browser with WebGL 2: nothing to install, nothing to download later.
 
@@ -25,8 +25,8 @@ fn frame(w: three.World, time: float, dt: float) {
 
 ```
 git clone https://github.com/Kamausi/Sprout
-git clone https://github.com/Kamausi/three.sp
-cd three.sp
+git clone https://github.com/Kamausi/three.spr
+cd three.spr
 node build.js examples/shapes.spr                  # makes shapes.html: open it
 ```
 
@@ -38,13 +38,13 @@ Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a br
 
 **Five to eighteen times faster, and from 10,000 things on faster than three.js grouped by hand, too.** Things that share a shape and a paint are drawn in one go by themselves. In three.js you have to do that yourself, with `InstancedMesh`. The page's own time for one frame in which every cube turns:
 
-| Cubes | three.sp | three.js | three.js, grouped by hand |
+| Cubes | three.spr | three.js | three.js, grouped by hand |
 |---|---|---|---|
 | 1,000 | 0.2 ms | 1.0 ms | 0.2 ms |
 | 10,000 | 0.8 ms | 7.8 ms | 1.2 ms |
 | 50,000 | 2.7 ms | 50.8 ms | 4.9 ms |
 
-What the graphics card does after that isn't in these times: they were taken on a machine without one. If only the camera moves, or only some things do, three.sp sends the graphics card only what's different. Try it: `node tests/speed.js`.
+What the graphics card does after that isn't in these times: they were taken on a machine without one. If only the camera moves, or only some things do, three.spr sends the graphics card only what's different. Try it: `node tests/speed.js`.
 
 **Smaller.** The scene above is one file of 241 KB, or 78 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
 
@@ -58,7 +58,7 @@ A browser without WebGL 2 shows a message instead of the scene.
 
 The same work in seventeen of them, each done as its own handbook does it: milliseconds of the processor for one frame, up to the graphics driver. Some can also be handed a finished list by a program that works out everything itself ("by hand"). The next best of each:
 
-| 50,000 things, in a browser | three.sp | the next engine | the quickest by hand |
+| 50,000 things, in a browser | three.spr | the next engine | the quickest by hand |
 |---|---:|---:|---:|
 | every thing turns | **2.66** | deck.gl 7.40 | Babylon.js 3.89 |
 | every thing moves, four shapes | **1.29** | deck.gl 4.46 | deck.gl 3.08 |
@@ -69,7 +69,7 @@ The same work in seventeen of them, each done as its own handbook does it: milli
 | a knot and a ball, 80,000 corners | **1.27** | three.js 19.4 |  |
 | 100 rays, 1,000 knots | **0.22** | Babylon.js 27.0 |  |
 
-| 50,000 things, natively | three.sp | the next engine | the quickest by hand |
+| 50,000 things, natively | three.spr | the next engine | the quickest by hand |
 |---|---:|---:|---:|
 | every thing turns | **0.79** | Stride 2.25 | bgfx 1.33 |
 | every thing moves, four shapes | **0.50** | Stride 1.72 | raylib 0.64 |
@@ -80,13 +80,13 @@ The same work in seventeen of them, each done as its own handbook does it: milli
 | a knot and a ball, 80,000 corners | 0.67 | Bevy 2.62 | wgpu **0.47** |
 | 100 rays, 1,000 knots | **0.027** | Open3D 0.031 | raylib 4.05 |
 
-Among engines that keep track of the things, three.sp is ahead everywhere. By hand, natively, somebody is quicker at three of the eight. Also timed: PlayCanvas, CesiumJS, Godot, Kiss3d, PyVista, Ursina and Blender. Unreal, Unity, RealityKit and O3DE couldn't be, so nothing is claimed about them. [All of them, and what's fair about it and what isn't](bench/engines/README.md).
+Among engines that keep track of the things, three.spr is ahead everywhere. By hand, natively, somebody is quicker at three of the eight. Also timed: PlayCanvas, CesiumJS, Godot, Kiss3d, PyVista, Ursina and Blender. Unreal, Unity, RealityKit and O3DE couldn't be, so nothing is claimed about them. [All of them, and what's fair about it and what isn't](bench/engines/README.md).
 
 ## How it compares with C
 
 [bench/](bench) holds eight kinds of work for a 3D library, written with care in C, C++, Objective-C and C# as well. Milliseconds for the frame in the middle, 50,000 things, one thread. C is built by clang and gcc at three levels each, and the quickest counts. WebAssembly is what a browser runs; it was timed in Node, which has Chrome's engine:
 
-| 50,000 things | three.sp | C | three.sp as WebAssembly | C as WebAssembly |
+| 50,000 things | three.spr | C | three.spr as WebAssembly | C as WebAssembly |
 |---|---:|---:|---:|---:|
 | every thing turns | **0.78** | 1.25 | **1.37** | 2.35 |
 | every thing moves, four shapes | **0.49** | 1.05 | **0.72** | 1.50 |
@@ -97,7 +97,7 @@ Among engines that keep track of the things, three.sp is ahead everywhere. By ha
 | a knot and a ball, 80,000 corners | **0.64** | 1.35 | **0.74** | 2.04 |
 | 100 rays, 1,000 knots | **0.03** | 3.35 | **0.14** | 5.83 |
 
-three.sp is ahead in all of them, and of C++, Objective-C and C# too. Partly that's the language: every x lies in one list, every y in another, and Sprout works on eight things at once natively and on two in a browser, sines included. The C programs keep a thing's x, y and z side by side, as is usual. Partly it's the method: what didn't change stays on the graphics card, and boxes around many things are asked before the things themselves. C could do that too. C laid out like three.sp and written by hand with vector instructions is still quicker at the first kind: 0.5 to 0.7 ms. [All languages, and how it's measured](bench/README.md).
+three.spr is ahead in all of them, and of C++, Objective-C and C# too. Partly that's the language: every x lies in one list, every y in another, and Sprout works on eight things at once natively and on two in a browser, sines included. The C programs keep a thing's x, y and z side by side, as is usual. Partly it's the method: what didn't change stays on the graphics card, and boxes around many things are asked before the things themselves. C could do that too. C laid out like three.spr and written by hand with vector instructions is still quicker at the first kind: 0.5 to 0.7 ms. [All languages, and how it's measured](bench/README.md).
 
 ## What there is
 

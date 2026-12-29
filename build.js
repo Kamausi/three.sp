@@ -27,7 +27,7 @@ fn three_frame_(s: ${type}, time: float, dt: float, mouse: [float]) {
 `;
 }
 // Plays the first three frames without a page. A mistake that only shows while a scene runs, such as a number that no thing has, is found here, not by whoever opens the page.
-// (What it says about three.sp's own functions: which file the line is in, and not what's in the whole world.)
+// (What it says about three.spr's own functions: which file the line is in, and not what's in the whole world.)
 async function rehearse(src, { name = 'scene.spr', S = compiler(), modules = {}, readFile } = {}) {
   const lib = read('three.spr').split('\n'), clear = (m) => m.replace(/ of '(\w+)' \(line (\d+)\)/, (all, fn, n) => (lib.slice(Math.max(0, n - 6), n).some((l) => l.startsWith(`fn ${fn}(`)) ? ` of 'three.${fn}' (line ${n} of three.spr)` : all)).replace(/w = World\{[^}]*\}(?:, )?/, '');
   const { fns } = await S.load(whole(src, name), { wasm: false, modules: { three: read('three.spr'), ...modules }, readFile, out: () => {} });
@@ -45,7 +45,7 @@ function hostFor(fns) {
     return !(end && !kept[end[1]]) && !(tags && tags[0].trim().split(' ').some((t) => !kept[t]));
   }).map((l) => l.replace(/ {2,}\/\/(?: |@).*$/, '')).join('\n');
 }
-function build(src, { name = 'scene.spr', title = 'three.sp', S = compiler(), modules = {}, readFile } = {}) {
+function build(src, { name = 'scene.spr', title = 'three.spr', S = compiler(), modules = {}, readFile } = {}) {
   const all = { three: read('three.spr'), ...modules }, code = whole(src, name), w = S.webModule(code, { modules: all, name, readFile });
   if (w.errors && w.errors.length) throw new Error(w.errors.map((e) => S.report(code, e, name, all)).join('\n\n'));
   const lost = (w.skipped || []).filter((s) => /^(?:start|frame|three_\w+_)$/.test(s.name));

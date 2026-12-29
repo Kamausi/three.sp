@@ -1,4 +1,4 @@
-// three.sp: the page that build.js writes for the scenes of bench/bench.spr (run.js has it made and opens it, so this only starts what's in it)
+// three.spr: the page that build.js writes for the scenes of bench/bench.spr (run.js has it made and opens it, so this only starts what's in it)
 export const ways = { turn: 1, wave: 1, groups: 1, look: 1, glass: 1, make: 1, shapes: 1, pick: 1 };
 export let gl = null;
 export async function start(kind) {

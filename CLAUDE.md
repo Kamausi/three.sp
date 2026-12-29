@@ -1,4 +1,4 @@
-# three.sp
+# three.spr
 
 3D scenes in [Sprout](https://github.com/Kamausi/Sprout), after the example of three.js. Kamausi owns both. How Sprout itself works: `CLAUDE.md` and `docs/guide.md` there.
 
@@ -57,7 +57,7 @@ A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Onc
 - **One small `try` in every round** of a loop that writes to lists, not one around the loop: that would note every write for undoing.
 - **What there is about things lies in lists of its own**: all x, all y, all z. A loop over those works on eight things at a time natively, and on two in a browser, as long as a round starts with nothing but sums, sines and conditions, and only then does what has to happen in order. So `inside_walls`, `row_angles`, `near_ray` and their like take plain lists and no `World`, and have no other loop in them that isn't over a fixed number.
 - **Nothing that didn't change is worked out or written again**, and lists that a scene may not need are made when they're needed (`room_for_turns`, `room_for_sizes`, `room_for_groups`).
-- The programs in `bench/` stay as they are while three.sp gets quicker. Only `drawn` and `corners` in `bench.spr`, which aren't timed, follow how three.sp keeps things.
+- The programs in `bench/` stay as they are while three.spr gets quicker. Only `drawn` and `corners` in `bench.spr`, which aren't timed, follow how three.spr keeps things.
 - `host.js` copies a list's numbers before it calls into the program again: they're only there until then.
 
 ## Testing
@@ -81,7 +81,7 @@ https://claude.ai/artifact/3Y1pQx2MFtAC7qd7txHYbz, private to Kamausi: `node too
 
 ## Next
 
-The goal: three.sp can do whatever three.js can, and quicker. `docs/from-three.md` ends with what isn't there yet, in the order in which it comes: animation clips and bones first, each with a race against three.js. Besides that:
+The goal: three.spr can do whatever three.js can, and quicker. `docs/from-three.md` ends with what isn't there yet, in the order in which it comes: animation clips and bones first, each with a race against three.js. Besides that:
 
 1. Taking shapes, paints and things away again.
 2. Smaller pages: most of one is the program itself (450 functions in WebAssembly for the README's scene).

@@ -1,10 +1,10 @@
-# three.sp against other 3D engines
+# three.spr against other 3D engines
 
 The eight kinds of work of [bench/](..), done by seventeen other 3D engines and frameworks, each the way its own handbook does it. What's timed is the processor's part of a frame: everything that the program and the engine do until it has all been handed to the graphics driver. What the graphics card does after that isn't in it, and this machine has none.
 
 Many of them have two ways:
 
-- **The engine keeps the things.** A thing is moved by its name or number, and the engine works out where everything is. That's what three.sp does.
+- **The engine keeps the things.** A thing is moved by its name or number, and the engine works out where everything is. That's what three.spr does.
 - **By hand.** The program works out a matrix for every thing itself, and hands all of them over in one go (instancing). The engine knows nothing about them: it can't say what's under a finger, and leaves nothing out that isn't in view.
 
 ## In a browser
@@ -13,7 +13,7 @@ Milliseconds for the frame in the middle, 50,000 things, in Chromium. The page's
 
 The engine keeps the things:
 
-| 50,000 things | three.sp | three.js | Babylon.js | PlayCanvas | Filament | deck.gl | CesiumJS |
+| 50,000 things | three.spr | three.js | Babylon.js | PlayCanvas | Filament | deck.gl | CesiumJS |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | every thing turns | **2.66** | 51.7 | 69.0 | 160 | 42.4 | 7.40 | 278 |
 | every thing moves, four shapes | **1.29** | 47.9 | 69.4 | 147 | 36.6 | 4.46 | 94.5 |
@@ -24,9 +24,9 @@ The engine keeps the things:
 | a knot and a ball, 80,000 corners | **1.27** | 19.4 | 21.9 | 25.4 |  |  |  |
 | 100 rays, 1,000 knots | **0.22** | 51.6 | 27.0 |  |  |  |  |
 
-By hand (three.sp's column is the same as above):
+By hand (three.spr's column is the same as above):
 
-| 50,000 things | three.sp | three.js | Babylon.js | PlayCanvas | deck.gl | CesiumJS |
+| 50,000 things | three.spr | three.js | Babylon.js | PlayCanvas | deck.gl | CesiumJS |
 |---|---:|---:|---:|---:|---:|---:|
 | every thing turns | **2.66** | 5.65 | 3.89 | 6.88 |  |  |
 | every thing moves, four shapes | **1.29** | 3.38 | 3.42 | 3.87 | 3.08 |  |
@@ -41,7 +41,7 @@ Milliseconds for the frame in the middle, one thread of a 2.1 GHz Intel Xeon wit
 
 The engine keeps the things:
 
-| 50,000 things | three.sp | Bevy | Stride | Godot | Kiss3d | PyVista | Open3D | Ursina | Blender |
+| 50,000 things | three.spr | Bevy | Stride | Godot | Kiss3d | PyVista | Open3D | Ursina | Blender |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | every thing turns | **0.79** | 2.61 | 2.25 | 16.2 | 230 | 91.6 |  | 246 | 482 |
 | every thing moves, four shapes | **0.50** | 2.14 | 1.72 | 26.7 | 269 | 45.2 |  | 220 | 508 |
@@ -51,9 +51,9 @@ The engine keeps the things:
 | a knot and a ball, 80,000 corners | **0.67** | 2.62 |  | 29.8 | 3.09 | 7.66 | 6.91 |  | 1,420 |
 | 100 rays, 1,000 knots | **0.027** | 1.82 |  | 0.22 |  | 0.66 | 0.031 |  | 13.4 |
 
-By hand (three.sp's column is the same as above):
+By hand (three.spr's column is the same as above):
 
-| 50,000 things | three.sp | raylib | bgfx | wgpu | Kiss3d |
+| 50,000 things | three.spr | raylib | bgfx | wgpu | Kiss3d |
 |---|---:|---:|---:|---:|---:|
 | every thing turns | **0.79** | 1.49 | 1.33 | 2.65 | 3.03 |
 | every thing moves, four shapes | **0.50** | 0.64 | 1.62 | 0.92 | 1.74 |
@@ -68,28 +68,28 @@ By hand (three.sp's column is the same as above):
 
 In a browser nobody is. Natively:
 
-- **Only the camera moves**, by hand: bgfx, wgpu and Kiss3d hand over one drawing call with all 50,000 things, in view or not, and that takes them next to nothing (0.001 to 0.02 ms). three.sp works out what's in view and leaves out the rest, in 0.04 ms, which saves the graphics card work.
+- **Only the camera moves**, by hand: bgfx, wgpu and Kiss3d hand over one drawing call with all 50,000 things, in view or not, and that takes them next to nothing (0.001 to 0.02 ms). three.spr works out what's in view and leaves out the rest, in 0.04 ms, which saves the graphics card work.
 - **A new scene**, by hand: bgfx writes a matrix for each thing and is done, in 0.15 ms. Nothing can be moved, asked for or left out afterwards.
-- **A knot and a ball**, by hand: a program for wgpu makes its corners in Rust with 32-bit numbers, straight into the memory that goes to the card, in 0.47 ms. three.sp takes 0.67 ms, a third of it for clearing memory that's written over at once: that's on the compiler's list.
-- **Groups of 49 turn**: Stride with all four cores had a best frame of 0.41 ms, three.sp with its one core 0.58. The frame in the middle is Stride's 0.89 against 0.62.
+- **A knot and a ball**, by hand: a program for wgpu makes its corners in Rust with 32-bit numbers, straight into the memory that goes to the card, in 0.47 ms. three.spr takes 0.67 ms, a third of it for clearing memory that's written over at once: that's on the compiler's list.
+- **Groups of 49 turn**: Stride with all four cores had a best frame of 0.41 ms, three.spr with its one core 0.58. The frame in the middle is Stride's 0.89 against 0.62.
 
 ## What isn't here
 
 - **Unreal Engine** and **Unity** need an account and a licence, and **RealityKit** needs a device from Apple. They can't run on this machine, so nothing is claimed about them.
 - **O3DE** has no package for this, and building it takes far more room than there is here.
-- **D3**, **Chart.js** and **Leaflet** draw charts and maps in two dimensions. **Rapier** works out how things fall and collide, which three.sp doesn't do yet.
+- **D3**, **Chart.js** and **Leaflet** draw charts and maps in two dimensions. **Rapier** works out how things fall and collide, which three.spr doesn't do yet.
 - **deck.gl** and **CesiumJS** are made for data and globes, **PyVista** and **Open3D** for looking at measurements, **wgpu** is only the layer below an engine. They can do only some of the eight kinds; an empty place in a table means that.
 
 ## To be fair
 
-- Bevy, Stride and Godot can use several cores. Each was timed with one and with all four, and the quicker one counts. three.sp uses one.
-- Bevy and Stride run without their renderers here, and Godot without a screen, so they don't sort anything or write it for a graphics card. That would come on top. three.sp's times have it in them.
+- Bevy, Stride and Godot can use several cores. Each was timed with one and with all four, and the quicker one counts. three.spr uses one.
+- Bevy and Stride run without their renderers here, and Godot without a screen, so they don't sort anything or write it for a graphics card. That would come on top. three.spr's times have it in them.
 - raylib, bgfx, wgpu and Kiss3d hand everything to a graphics driver that takes it and does nothing.
-- In Ursina, Blender, PyVista and Open3D the program is Python, and a good part of the time is Python's own. Where such an engine takes many places in one list, that's what the program does. three.sp's scenes are written in Sprout, which is part of the point.
+- In Ursina, Blender, PyVista and Open3D the program is Python, and a good part of the time is Python's own. Where such an engine takes many places in one list, that's what the program does. three.spr's scenes are written in Sprout, which is part of the point.
 - Open3D finds what a ray hits with Embree, Intel's own library for that. It was asked for all 100 rays in one call.
 - raylib's knot is one of its own, as large as ours and with as many triangles, so its rays give another answer. It can't make a ball with more than 65,535 corners, which is why the knot and the ball are missing.
 - Slow engines were asked for fewer frames: a frame takes some of them more than a second. CesiumJS hadn't made its first new scene after ten minutes, so that place is empty.
-- In a browser, `a new scene` has everything in it for three.sp up to handing the lists to the graphics card, but not the drawing call itself.
+- In a browser, `a new scene` has everything in it for three.spr up to handing the lists to the graphics card, but not the drawing call itself.
 - The answers were compared where that's possible. Those that can say what a ray hits all say the same, to five digits.
 
 ## Which, and how

@@ -1,4 +1,4 @@
-The shapes and the light in three.sp follow those of three.js, which comes under the same licence:
+The shapes and the light in three.spr follow those of three.js, which comes under the same licence:
 
 The MIT License
 

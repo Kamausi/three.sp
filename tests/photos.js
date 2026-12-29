@@ -1,4 +1,4 @@
-// Pictures from files: a model with every kind of picture on it, paints with photos, and scenes with a panorama or the studio round them, drawn by three.sp and by three.js (GLTFLoader, TextureLoader,
+// Pictures from files: a model with every kind of picture on it, paints with photos, and scenes with a panorama or the studio round them, drawn by three.spr and by three.js (GLTFLoader, TextureLoader,
 // HDRLoader, PMREMGenerator) and compared dot by dot.
 // Needs Playwright and three.js (see numbers.mjs). A folder's name keeps the pictures.
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), { chromium } = require('playwright'), { build } = require('../build.js');

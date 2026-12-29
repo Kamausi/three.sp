@@ -1,4 +1,4 @@
-// The same eight kinds of work for a 3D library, by three.sp and by the family of C: C, C++, Objective-C and C# as programs of their own,
+// The same eight kinds of work for a 3D library, by three.spr and by the family of C: C, C++, Objective-C and C# as programs of their own,
 // and C as WebAssembly, the way a web page would run it. Each written with care in its own language, one thread each.
 //   node bench/run.js [things] [frames] [rounds] [kind,kind]       (alone on the machine; NATIVE=0 or WEB=0 leaves one half out)
 // What isn't installed is left out: clang, gcc, clang++, g++, dotnet, gobjc, wasm-ld with wasi-libc. SPROUT= is the compiler's folder.
@@ -20,9 +20,9 @@ if (native && has('dotnet')) add('C#', 'native', ['dotnet', ['build', '-c', 'Rel
 for (const o of web && has('clang') ? ['O2', 'O3', 'Ofast'] : []) add('C', 'web', ['clang', ['--target=wasm32-wasi', `-${o}`, '-msimd128', '-mbulk-memory', '-Wl,-z,stack-size=1048576', '-o', `${out}/c_${o}.wasm`, 'bench.c', '-lm']], [process.execPath, '--no-warnings', path.join(__dirname, 'run_wasm.mjs'), `${out}/c_${o}.wasm`]);
 if (native) {
   fs.mkdirSync(`${out}/sp`, { recursive: true }); for (const [f, from] of [['three.spr', top], ['bench.spr', __dirname]]) fs.copyFileSync(path.join(from, f), `${out}/sp/${f}`);
-  add('three.sp', 'native', [process.execPath, [path.join(home, 'bin/sprout'), 'build', 'bench.spr', '-o', 'bench'], { cwd: `${out}/sp` }], null);
+  add('three.spr', 'native', [process.execPath, [path.join(home, 'bin/sprout'), 'build', 'bench.spr', '-o', 'bench'], { cwd: `${out}/sp` }], null);
 }
-if (web) add('three.sp', 'web', null, [process.execPath, path.join(__dirname, 'run_web.js')]);
+if (web) add('three.spr', 'web', null, [process.execPath, path.join(__dirname, 'run_web.js')]);
 
 (async () => {
   const todo = all.filter((p) => p.build), work = async () => { for (let p; (p = todo.shift());) { const r = await run(...p.build); if (r.code) { p.gone = true; console.error(`${p.name} (${p.build[0]}) can't be built here: ${r.text.split('\n').find((l) => /error|cannot|not found/i.test(l)) || r.text.slice(0, 200)}`); } } };
@@ -36,7 +36,7 @@ if (web) add('three.sp', 'web', null, [process.execPath, path.join(__dirname, 'r
   // does everyone say the same? (near enough: some work with 32 bits, and with glass, things at the same depth may be sorted either way)
   for (const kind of KINDS) { const want = all.find((p) => p.said[kind] !== undefined).said[kind]; for (const p of all) if (p.said[kind] !== undefined && Math.abs(p.said[kind] - want) > Math.abs(want) * (kind === 'glass' ? 0.05 : 0.002)) { console.error(`${kind}: ${p.name} says ${p.said[kind]}, the first one ${want}`); process.exitCode = 1; } }
   const show = (half, title, at) => {
-    const names = [...new Set(all.filter((p) => p.half === half && !p.gone).map((p) => p.name))].sort((a, b) => (b === 'three.sp') - (a === 'three.sp')), least = (n, k) => Math.min(...all.filter((p) => p.half === half && p.name === n && p[at][k] !== undefined).map((p) => p[at][k]));
+    const names = [...new Set(all.filter((p) => p.half === half && !p.gone).map((p) => p.name))].sort((a, b) => (b === 'three.spr') - (a === 'three.spr')), least = (n, k) => Math.min(...all.filter((p) => p.half === half && p.name === n && p[at][k] !== undefined).map((p) => p[at][k]));
     console.log(`\n${title}\n\n| ${Number(things).toLocaleString('en')} things | ${names.join(' | ')} |\n|---|${names.map(() => '---:|').join('')}`);
     for (const k of KINDS) { const t = names.map((n) => least(n, k)), low = Math.min(...t); console.log(`| ${SAYS[k]} | ${t.map((x) => (x === low ? `**${x.toFixed(2)}**` : x === 1e9 || !isFinite(x) ? '' : x.toFixed(2))).join(' | ')} |`); }
   };

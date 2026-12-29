@@ -1,4 +1,4 @@
-// How long the page's own code takes for one frame of many turning cubes: three.sp, three.js, and three.js with everything grouped by
+// How long the page's own code takes for one frame of many turning cubes: three.spr, three.js, and three.js with everything grouped by
 // hand (InstancedMesh). What the graphics card then does isn't in it. node tests/speed.js [rounds]. Needs Playwright and three.js.
 const fs = require('fs'), path = require('path'), http = require('http'), { chromium } = require('playwright'), { build } = require('../build.js');
 const dir = process.env.THREE || path.join(__dirname, '..', 'node_modules', 'three'), rounds = +(process.argv[2] || 3);
@@ -29,7 +29,7 @@ window.gl = R.getContext();</script>`;
       const t = await p.evaluate(async (n) => { const f = window.step || (() => scene.step(0.016)), gl = window.gl || scene.gl, ts = [], px = new Uint8Array(4); for (let i = 0; i < (n > 10000 ? 12 : 25); i++) { const a = performance.now(); f(); ts.push(performance.now() - a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await new Promise((r) => setTimeout(r, 0)); } ts.splice(0, 4); return ts.sort((a, b) => a - b)[ts.length >> 1]; }, n);
       best[w] = Math.min(best[w] || 1e9, t); await p.close();
     }
-    console.log(`${n} cubes: three.sp ${best.sp.toFixed(1)} ms, three.js ${best.js.toFixed(1)} ms, three.js grouped by hand ${best.by.toFixed(1)} ms`);
+    console.log(`${n} cubes: three.spr ${best.sp.toFixed(1)} ms, three.js ${best.js.toFixed(1)} ms, three.js grouped by hand ${best.by.toFixed(1)} ms`);
   }
   await b.close(); server.close();
 })();

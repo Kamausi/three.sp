@@ -1,4 +1,4 @@
-// The part of three.sp that this test needs, in C: things in groups, what's in view, sorted by kind for the graphics card, shapes, and
+// The part of three.spr that this test needs, in C: things in groups, what's in view, sorted by kind for the graphics card, shapes, and
 // what's under the finger. Written to be fast: numbers of 32 bits, one pass over everything, nothing worked out that didn't change.
 #define _GNU_SOURCE        // sincosf
 #include <math.h>

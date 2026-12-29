@@ -8,7 +8,7 @@ const built = (f) => (process.env.BUILT && fs.existsSync(path.join(process.env.B
 const ours = fs.mkdtempSync(path.join(os.tmpdir(), 'three-engines-')); process.on('exit', () => fs.rmSync(ours, { recursive: true, force: true }));
 // way 0: the engine keeps the things, and knows where they are. way 1: the program works out every matrix itself, and hands all of them over at once
 const ALL = [
-  { name: 'three.sp', run: (kind, way, n, f) => { fs.writeFileSync(`${ours}/bench.txt`, `${n} ${f} ${kind}\n`); return [`${ours}/bench`, [], { cwd: ours }]; }, kinds: KINDS, start() {
+  { name: 'three.spr', run: (kind, way, n, f) => { fs.writeFileSync(`${ours}/bench.txt`, `${n} ${f} ${kind}\n`); return [`${ours}/bench`, [], { cwd: ours }]; }, kinds: KINDS, start() {
     for (const [f, from] of [['three.spr', top], ['bench.spr', path.join(top, 'bench')]]) fs.copyFileSync(path.join(from, f), `${ours}/${f}`); return spawnSync(process.execPath, [path.join(home, 'bin/sprout'), 'build', 'bench.spr', '-o', 'bench'], { cwd: ours }).status === 0; } },
   { name: 'Bevy', file: built('bevybench'), also: [1, cores], run: (kind, way, n, f, t) => [built('bevybench'), [n, f, kind, t]], kinds: ['turn', 'wave', 'groups', 'look', 'make', 'shapes', 'pick'] },
   { name: 'Godot', file: process.env.GODOT, run: (kind, way, n, f) => [process.env.GODOT, ['--headless', '--fixed-fps', '60', '--path', here('godot'), '--script', 'bench.gd', '--', n, f, kind, way]], kinds: ['turn', 'wave', 'groups', 'make', 'shapes', 'pick'], hand: ['turn'] },
@@ -30,7 +30,7 @@ for (let r = 0; r < +rounds; r++) for (const kind of KINDS) for (const e of ALL)
 if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify({ things: +things, best, mid, said }));
 const says = (x) => (x === undefined ? '' : x < 0.1 ? x.toFixed(3) : x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : x.toFixed(0));
 for (const [way, title] of [[0, 'The engine keeps the things'], [1, 'By hand: the program works out every matrix, and hands all of them over at once']]) {
-  const l = ALL.filter((e) => e.name === 'three.sp' || KINDS.some((k) => mid[`${k} ${e.name} ${way}`] !== undefined)); if (l.length < 2) continue; const of = (k, e) => mid[`${k} ${e.name} ${e.name === 'three.sp' ? 0 : way}`];
+  const l = ALL.filter((e) => e.name === 'three.spr' || KINDS.some((k) => mid[`${k} ${e.name} ${way}`] !== undefined)); if (l.length < 2) continue; const of = (k, e) => mid[`${k} ${e.name} ${e.name === 'three.spr' ? 0 : way}`];
   console.log(`\n${title} (the frame in the middle, ms)\n\n| ${Number(things).toLocaleString('en')} things | ${l.map((e) => e.name).join(' | ')} |\n|---|${l.map(() => '---:|').join('')}`);
   for (const k of KINDS) { const x = l.map((e) => of(k, e)); if (x.slice(1).every((y) => y === undefined)) continue; const least = Math.min(...x.filter((y) => y !== undefined)); console.log(`| ${SAYS[k]} | ${x.map((y) => (y === least ? `**${says(y)}**` : says(y))).join(' | ')} |`); }
 }

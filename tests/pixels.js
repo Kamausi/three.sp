@@ -1,4 +1,4 @@
-// One scene drawn by three.sp and by three.js, compared dot by dot. Needs Playwright and three.js (see numbers.mjs). A folder's name keeps the pictures.
+// One scene drawn by three.spr and by three.js, compared dot by dot. Needs Playwright and three.js (see numbers.mjs). A folder's name keeps the pictures.
 const fs = require('fs'), path = require('path'), http = require('http'), { chromium } = require('playwright'), { build } = require('../build.js');
 const dir = process.env.THREE || path.join(__dirname, '..', 'node_modules', 'three'), keep = process.argv[2];
 const scene = (light, film, flat) => ({

@@ -1,4 +1,4 @@
-# Eight kinds of work for a 3D library, with three.sp as a native program. Every program here does the same, and prints for each kind:
+# Eight kinds of work for a 3D library, with three.spr as a native program. Every program here does the same, and prints for each kind:
 # its name, milliseconds (the best frame, and the one in the middle), and what came out. bench.txt says how many things, how many frames, and which kind.
 import three
 

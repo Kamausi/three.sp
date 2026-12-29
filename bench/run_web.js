@@ -1,4 +1,4 @@
-// Times bench.spr as a web page would run it (the scene stays in WebAssembly's memory): node run_web.js [things] [frames] [which] [folder of three.sp]
+// Times bench.spr as a web page would run it (the scene stays in WebAssembly's memory): node run_web.js [things] [frames] [which] [folder of three.spr]
 const fs = require('fs'), path = require('path'), home = process.env.SPROUT || path.join(__dirname, '../../Sprout'), S = require(home + '/src/load.js');
 const [, , things = 50000, frames = 200, only = '', from = path.join(__dirname, '..')] = process.argv, n = +things, all = +frames;
 const text = fs.readFileSync(path.join(__dirname, 'bench.spr'), 'utf8'), src = text.slice(0, text.indexOf('\nlet asked = '));

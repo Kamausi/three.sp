@@ -1,6 +1,6 @@
 // The eight kinds of work of bench/, for Bevy: entities with a Transform and a mesh, systems that change them, and Bevy's own systems that
 // work out where everything is and what the camera sees. What its renderer would do after that (hand things over to its own world, sort and
-// write them for the graphics card) isn't in it, so Bevy has less to do here than three.sp.
+// write them for the graphics card) isn't in it, so Bevy has less to do here than three.spr.
 //   bevybench THINGS FRAMES KIND THREADS
 use bevy_app::{prelude::*, TaskPoolOptions, TaskPoolPlugin};
 use bevy_asset::{AssetPlugin, Assets, Handle};

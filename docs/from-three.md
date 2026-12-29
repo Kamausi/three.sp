@@ -2,7 +2,7 @@
 
 `w` is the world (`let w = three.world()`): scene, camera and renderer in one. Shapes, paints, lights and things are numbers.
 
-| three.js | three.sp |
+| three.js | three.spr |
 |---|---|
 | `new THREE.Scene()`, `new THREE.WebGLRenderer()` | `three.world()`; the page is made by `build.js` |
 | `new THREE.PerspectiveCamera(50, a, 0.1, 100)` | `three.lens(w, 50.0, 0.1, 100.0)` |
@@ -61,7 +61,7 @@ a thing can't be taken out of the world: hide it with `show`, and use it again f
 
 ## What isn't there yet
 
-three.js has been growing since 2010. This is what it, or the examples that come with it, can do and three.sp can't, in the order in which it's planned:
+three.js has been growing since 2010. This is what it, or the examples that come with it, can do and three.spr can't, in the order in which it's planned:
 
 1. **Things that move by themselves**: animation clips from files, bones, shapes that turn into others.
 2. **Effects over the whole picture**: glow round bright places, darker corners, blur by distance, smoother edges, changed colours, outlines.
@@ -72,4 +72,4 @@ three.js has been growing since 2010. This is what it, or the examples that come
 7. **More ways to move the camera**: walking, flying, maps, dragging things about.
 8. **Mirrors, water, a sky worked out from the sun's place, clouds of splats.**
 9. **Your own shaders**, WebGPU, VR, sound, several views at once, saving a scene as a file, throwing things away.
-10. **Physics**: three.js leaves that to other libraries, and so does three.sp so far.
+10. **Physics**: three.js leaves that to other libraries, and so does three.spr so far.

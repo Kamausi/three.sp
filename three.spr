@@ -1,4 +1,4 @@
-# three.sp: 3D scenes in Sprout, after the example of three.js.
+# three.spr: 3D scenes in Sprout, after the example of three.js.
 # Copyright 2026 Kamausi; the shapes and the light follow three.js, copyright 2010-2026 three.js authors. SPDX-License-Identifier: MIT
 #
 #   import three

@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), { chromium } = require('playwright');
 const top = process.env.TOP || path.join(__dirname, '../../..'), mods = process.env.ENGINES || path.join(top, 'node_modules'), three = process.env.THREE || path.join(mods, 'three');
 const [, , things = '50000', frames = '60', rounds = '2', kinds = '', engines = ''] = process.argv, n = +things, KINDS = ['turn', 'wave', 'groups', 'look', 'glass', 'make', 'shapes', 'pick'].filter((k) => !kinds || kinds.split(',').includes(k)), ALL = ['sprout', 'three', 'babylon', 'playcanvas', 'filament', 'deckgl', 'cesium'].filter((k) => !engines || engines.split(',').includes(k));
-const NAMES = { sprout: 'three.sp', three: 'three.js', babylon: 'Babylon.js', playcanvas: 'PlayCanvas', filament: 'Filament', deckgl: 'deck.gl', cesium: 'CesiumJS' };
+const NAMES = { sprout: 'three.spr', three: 'three.js', babylon: 'Babylon.js', playcanvas: 'PlayCanvas', filament: 'Filament', deckgl: 'deck.gl', cesium: 'CesiumJS' };
 function ours(kind, n) {
   const { build } = require(path.join(top, 'build.js')), all = fs.readFileSync(path.join(top, 'bench/bench.spr'), 'utf8'), lib = all.slice(0, all.indexOf('\nlet asked = '));
   const s = { turn: [`rows(${n}, 1.0)`, `for i in 0..${n} { three.turn(w, i, time + float(i), time * 0.5, 0.0) }`], wave: [`wave_start(${n})`, fs.readFileSync(path.join(top, 'bench/bench.spr'), 'utf8').match(/fn wave_frame[^\n]*\n([\s\S]*?)  three\.prepare/)[1].replace(/0\.\.n/, `0..${n}`)], groups: [`groups_start(${n})`, `for g in 0..${n} / 50 { three.turn(w, 50 * g, time + float(50 * g), time * 0.5, 0.0) }`],

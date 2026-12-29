@@ -1,5 +1,5 @@
 // The kinds of work of bench/ with Stride 4.2: entities in a scene, a transform each, and Stride's own processor that works out where everything is. That's all of it that runs
-// without a graphics card: finding what's in view, sorting and writing it for the card would come on top, so Stride has less to do here than three.sp.
+// without a graphics card: finding what's in view, sorting and writing it for the card would come on top, so Stride has less to do here than three.spr.
 //   stridebench THINGS FRAMES KIND      (DOTNET_PROCESSOR_COUNT=1 for one thread)
 using System.Diagnostics;
 using Stride.Core;

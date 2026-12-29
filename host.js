@@ -1,5 +1,5 @@
-// @license three.sp, copyright 2026 Kamausi, after three.js, copyright 2010-2026 three.js authors. SPDX-License-Identifier: MIT
-// The outside half of three.sp: hands the lists that three.prepare made to the graphics card (WebGL 2), and
+// @license three.spr, copyright 2026 Kamausi, after three.js, copyright 2010-2026 three.js authors. SPDX-License-Identifier: MIT
+// The outside half of three.spr: hands the lists that three.prepare made to the graphics card (WebGL 2), and
 // taps, drags and keys to the scene. All the thinking is in three.spr. `node build.js` puts this into the page.
 function threeHost(canvas, fns, state, complain) {
   const world = state.world || state;
@@ -238,7 +238,7 @@ void main() {
   const photo = (i, down) => {      //@photos
     const name = `${i} ${down}`; if (read.has(name)) return read.get(name).dots;      //@photos
     const one = { dots: null }, most = gl.getParameter(gl.MAX_TEXTURE_SIZE), as = (o) => createImageBitmap(new Blob([bytes]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: down ? 'none' : 'flipY', ...o }), bytes = world.scans.at(i).read(); read.set(name, one);      //@photos
-    one.done = as().then((b) => (Math.max(b.width, b.height) <= most ? b : as({ resizeWidth: Math.max(1, Math.floor(b.width * most / Math.max(b.width, b.height))) }))).then((b) => { one.dots = b; ready++; }, () => { console.error(`three.sp: the browser can't read picture ${i + 1}`); });      //@photos
+    one.done = as().then((b) => (Math.max(b.width, b.height) <= most ? b : as({ resizeWidth: Math.max(1, Math.floor(b.width * most / Math.max(b.width, b.height))) }))).then((b) => { one.dots = b; ready++; }, () => { console.error(`three.spr: the browser can't read picture ${i + 1}`); });      //@photos
     return null;      //@photos
   };      //@photos
 
