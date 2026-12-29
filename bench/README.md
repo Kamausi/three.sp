@@ -1,6 +1,6 @@
 # three.sp against the family of C
 
-The same eight kinds of work for a 3D library, written with care in each language: C (`scene.h`, `bench.c`), C++ (`bench.cpp`), Objective-C (`bench.m`), C# (`cs/`) and Sprout with three.sp (`bench.sp`). C also as WebAssembly, the way a web page would run it. One thread each. Every frame ends with choosing what's in view and writing 16 numbers for each thing for the graphics card, and all of them have to say the same in the end.
+The same eight kinds of work for a 3D library, written with care in each language: C (`scene.h`, `bench.c`), C++ (`bench.cpp`), Objective-C (`bench.m`), C# (`cs/`) and Sprout with three.sp (`bench.spr`). C also as WebAssembly, the way a web page would run it. One thread each. Every frame ends with choosing what's in view and writing 16 numbers for each thing for the graphics card, and all of them have to say the same in the end.
 
 `node bench/run.js` builds and times whatever is installed here (five minutes, on a machine that does nothing else). C, C++ and Objective-C are built by clang and gcc with `-O2`, `-O3` and `-Ofast`, always with `-march=native`, and the quickest counts, for each kind of work anew.
 

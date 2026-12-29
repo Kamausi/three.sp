@@ -64,8 +64,8 @@ fn wheel(w: three.World, by: float, flat: float) -> [float] {
   [e.x, e.y, e.z, w.camera[12] or 0.0]
 }
 `;
-const modules = { three: fs.readFileSync(path.join(root, 'three.sp'), 'utf8') }, errors = S.compile(src, { modules, wasm: false }).errors;
-if (errors.length) { console.log(errors.map((e) => S.report(src, e, 'test.sp', modules)).join('\n')); process.exit(1); }
+const modules = { three: fs.readFileSync(path.join(root, 'three.spr'), 'utf8') }, errors = S.compile(src, { modules, wasm: false }).errors;
+if (errors.length) { console.log(errors.map((e) => S.report(src, e, 'test.spr', modules)).join('\n')); process.exit(1); }
 const { fns, skipped } = await S.open(src, { modules }); if (skipped && skipped.length) { console.log(skipped); process.exit(1); }
 // the numbers that go to the graphics card: 16 for each thing, of 32 bits, 1024 things in a piece. Twelve of them are its matrix. (A piece in which everything has only been
 // placed has no rows: there's one for all of them, and each has 16 bytes with a 1 and its place)

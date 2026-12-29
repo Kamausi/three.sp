@@ -1,6 +1,6 @@
 // @license three.sp, copyright 2026 Kamausi, after three.js, copyright 2010-2026 three.js authors. SPDX-License-Identifier: MIT
 // The outside half of three.sp: hands the lists that three.prepare made to the graphics card (WebGL 2), and
-// taps, drags and keys to the scene. All the thinking is in three.sp. `node build.js` puts this into the page.
+// taps, drags and keys to the scene. All the thinking is in three.spr. `node build.js` puts this into the page.
 function threeHost(canvas, fns, state, complain) {
   const world = state.world || state;
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: location.hash === '#keep' });
@@ -225,7 +225,7 @@ void main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); white = gl.createTexture(); dots(white, 1, 1, 64, new Uint8Array([255, 255, 255, 255]));
   };
 
-  // A picture's dots go to the graphics card: rows of colours, or what the browser made of a file. `how` says what `picture_of` in three.sp says.
+  // A picture's dots go to the graphics card: rows of colours, or what the browser made of a file. `how` says what `picture_of` in three.spr says.
   const dots = (x, w, h, how, from) => {
     const kind = how & 1 ? gl.RGBA8 : gl.SRGB8_ALPHA8, ends = (k) => (k & 1 ? gl.CLAMP_TO_EDGE : k & 2 ? gl.MIRRORED_REPEAT : gl.REPEAT); gl.bindTexture(gl.TEXTURE_2D, x);
     if (from instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, kind, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, from); else gl.texImage2D(gl.TEXTURE_2D, 0, kind, gl.RGBA, gl.UNSIGNED_BYTE, from);

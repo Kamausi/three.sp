@@ -12,7 +12,7 @@
 #   }
 #   fn frame(w: three.World, time: float, dt: float) { three.turn(w, 0, 0.0, time, 0.0) }
 #
-# `node build.js scene.sp` makes one HTML file of it. Things in a scene are known by their number: what
+# `node build.js scene.spr` makes one HTML file of it. Things in a scene are known by their number: what
 # mesh, group, sphere, paint and sun give back. Everything lies in long lists that go to the graphics
 # card as they are, and things of the same shape and paint are drawn in one go.
 # Colours are 0xRRGGBB, angles are in radians, y points up, and the camera looks along -z at first.

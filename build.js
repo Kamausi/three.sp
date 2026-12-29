@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes one HTML file of a scene:  node build.js scene.sp [page.html]
+// Makes one HTML file of a scene:  node build.js scene.spr [page.html]
 // The scene has `fn start() -> three.World` (or a struct of your own with a `world: three.World` in it), and, if
 // things move, `fn frame(w: three.World, time: float, dt: float)`. If its first line is a comment, that's what the page
 // tells people who can't see it. Needs Sprout's compiler: in a folder next to this one, or wherever SPROUT says.
@@ -13,7 +13,7 @@ function compiler() {
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 // The scene with the few functions that the page calls written under it, so that line numbers stay right.
-function whole(src, name = 'scene.sp') {
+function whole(src, name = 'scene.spr') {
   const start = /^fn start\(\)\s*->\s*([\w.]+)/m.exec(src); if (!start) throw new Error(`${name} needs a function \`fn start() -> three.World\` that makes the scene`);
   const type = start[1], own = type !== 'three.World', world = own ? 's.world' : 's', frame = /^fn frame\(([^)]*)\)/m.exec(src);
   if (frame && frame[1].split(',').length !== 3) throw new Error(`${name}: frame takes three things: \`fn frame(${own ? `s: ${type}` : 'w: three.World'}, time: float, dt: float)\``);
@@ -28,9 +28,9 @@ fn three_frame_(s: ${type}, time: float, dt: float, mouse: [float]) {
 }
 // Plays the first three frames without a page. A mistake that only shows while a scene runs, such as a number that no thing has, is found here, not by whoever opens the page.
 // (What it says about three.sp's own functions: which file the line is in, and not what's in the whole world.)
-async function rehearse(src, { name = 'scene.sp', S = compiler(), modules = {}, readFile } = {}) {
-  const lib = read('three.sp').split('\n'), clear = (m) => m.replace(/ of '(\w+)' \(line (\d+)\)/, (all, fn, n) => (lib.slice(Math.max(0, n - 6), n).some((l) => l.startsWith(`fn ${fn}(`)) ? ` of 'three.${fn}' (line ${n} of three.sp)` : all)).replace(/w = World\{[^}]*\}(?:, )?/, '');
-  const { fns } = await S.load(whole(src, name), { wasm: false, modules: { three: read('three.sp'), ...modules }, readFile, out: () => {} });
+async function rehearse(src, { name = 'scene.spr', S = compiler(), modules = {}, readFile } = {}) {
+  const lib = read('three.spr').split('\n'), clear = (m) => m.replace(/ of '(\w+)' \(line (\d+)\)/, (all, fn, n) => (lib.slice(Math.max(0, n - 6), n).some((l) => l.startsWith(`fn ${fn}(`)) ? ` of 'three.${fn}' (line ${n} of three.spr)` : all)).replace(/w = World\{[^}]*\}(?:, )?/, '');
+  const { fns } = await S.load(whole(src, name), { wasm: false, modules: { three: read('three.spr'), ...modules }, readFile, out: () => {} });
   try { const s = fns.start(); for (const t of [0, 1 / 60, 2 / 60]) fns.three_frame_(s, t, 1 / 60, [0, 0, 0, 0, 0, 0, 0, 1280, 720]); } catch (e) { throw new Error(`${name}: ${clear(e.message)}`); }
 }
 // The page's own code without its notes and indentation, and without what this scene doesn't use. In host.js, a line that ends in //@photos is only for pictures from files, one that ends in //@round,
@@ -45,8 +45,8 @@ function hostFor(fns) {
     return !(end && !kept[end[1]]) && !(tags && tags[0].trim().split(' ').some((t) => !kept[t]));
   }).map((l) => l.replace(/ {2,}\/\/(?: |@).*$/, '')).join('\n');
 }
-function build(src, { name = 'scene.sp', title = 'three.sp', S = compiler(), modules = {}, readFile } = {}) {
-  const all = { three: read('three.sp'), ...modules }, code = whole(src, name), w = S.webModule(code, { modules: all, name, readFile });
+function build(src, { name = 'scene.spr', title = 'three.sp', S = compiler(), modules = {}, readFile } = {}) {
+  const all = { three: read('three.spr'), ...modules }, code = whole(src, name), w = S.webModule(code, { modules: all, name, readFile });
   if (w.errors && w.errors.length) throw new Error(w.errors.map((e) => S.report(code, e, name, all)).join('\n\n'));
   const lost = (w.skipped || []).filter((s) => /^(?:start|frame|three_\w+_)$/.test(s.name));
   if (lost.length) throw new Error(lost.map((s) => `${name}: ${s.name} (line ${s.line}) can't be made into WebAssembly: ${s.reason}`).join('\n'));
@@ -58,10 +58,10 @@ module.exports = { build, rehearse, whole, compiler };
 
 if (require.main === module) (async () => {
   const [file, out] = process.argv.slice(2);
-  if (!file) { console.error('node build.js scene.sp [page.html]'); process.exit(1); }
+  if (!file) { console.error('node build.js scene.spr [page.html]'); process.exit(1); }
   try {
-    const dir = path.dirname(path.resolve(file)), base = path.basename(file, '.sp'), modules = {};
-    for (const f of fs.readdirSync(dir)) if (f.endsWith('.sp') && f !== path.basename(file) && f !== 'three.sp') modules[f.slice(0, -3)] = fs.readFileSync(path.join(dir, f), 'utf8');
+    const dir = path.dirname(path.resolve(file)), base = path.basename(file).replace(/\.spr?$/, ''), modules = {};
+    for (const end of ['.sp', '.spr']) for (const f of fs.readdirSync(dir)) if (f.endsWith(end) && f !== path.basename(file) && f !== 'three' + end) modules[f.slice(0, -end.length)] = fs.readFileSync(path.join(dir, f), 'utf8');      // (they ended in .sp once)
     // (files that the scene takes along, as with embed_bytes("car.glb"), are looked for beside it)
     const readFile = (f) => { try { return new Uint8Array(fs.readFileSync(path.resolve(dir, f))); } catch { return null; } };
     const to = out || base + '.html', src = fs.readFileSync(file, 'utf8'), o = { name: path.basename(file), title: base, modules, readFile }, html = build(src, o); await rehearse(src, o);

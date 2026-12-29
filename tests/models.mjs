@@ -26,7 +26,7 @@ fn called(w: three.World, m: int, name: str) -> int { if three.has_part(w, m, na
 fn frame(w: three.World, i: int) -> [float] { three.matrix_of(w, i) }
 fn round_it(w: three.World, file: bytes) { three.panorama(w, file, 1.0) }
 `;
-const { fns, skipped } = await S.open(src, { modules: { three: fs.readFileSync(path.join(root, 'three.sp'), 'utf8') } }); if (skipped && skipped.length) { console.log(skipped); process.exit(1); }
+const { fns, skipped } = await S.open(src, { modules: { three: fs.readFileSync(path.join(root, 'three.spr'), 'utf8') } }); if (skipped && skipped.length) { console.log(skipped); process.exit(1); }
 
 async function compare(name, file) {
   const want = await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), ''); want.scene.updateMatrixWorld(true);
@@ -115,7 +115,7 @@ for (const [w, h, packed, head] of [[8, 4, true], [300, 7, true], [1024, 3, true
   ok(`${w} x ${h} .hdr${packed ? ', packed' : ''}`, String(at) !== `${w},${h},0,128` ? String(at) : near(got, theirs, 1e-6)); world.free();
 }
 // ---- files that are no good ----
-const slow = (await S.load(src, { wasm: false, modules: { three: fs.readFileSync(path.join(root, 'three.sp'), 'utf8') } })).fns, why = (file) => { try { slow.add(slow.begin(), new Uint8Array(file)); return 'nothing'; } catch (e) { return e.message; } };      // (only JavaScript says what's wrong)
+const slow = (await S.load(src, { wasm: false, modules: { three: fs.readFileSync(path.join(root, 'three.spr'), 'utf8') } })).fns, why = (file) => { try { slow.add(slow.begin(), new Uint8Array(file)); return 'nothing'; } catch (e) { return e.message; } };      // (only JavaScript says what's wrong)
 for (const [what, file, say] of [['no model', Buffer.from('this is a text'), 'is_model'], ['nothing', Buffer.alloc(0), 'is_model'], ['a packed one', small([{ mesh: 0 }], { extensionsRequired: ['KHR_draco_mesh_compression'] }), 'is_packed']]) { const said = why(file); ok(what, !said.includes(say) ? `it says ${said}` : ''); }
 {
   // whatever is wrong with a file: it comes to an end, and stops only for a reason of three.model's own

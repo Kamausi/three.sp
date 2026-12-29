@@ -1,0 +1,2 @@
+# How GitHub shows this repository. It doesn't know Sprout yet, and Nim's colours fit best.
+*.spr   linguist-language=Nim linguist-detectable=false

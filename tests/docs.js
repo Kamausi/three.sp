@@ -2,7 +2,7 @@
 // every function that a scene would use is named.
 const fs = require('fs'), path = require('path'), { rehearse, build, compiler } = require('../build.js'), S = compiler(), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 let passed = 0, failed = 0; const ok = (name, good, what = '') => { if (good) passed++; else { failed++; console.log('FAIL', name, what); } };
-const readme = read('README.md'), table = read('docs/from-three.md'), lib = read('three.sp');
+const readme = read('README.md'), table = read('docs/from-three.md'), lib = read('three.spr');
 const there = new Set([...lib.matchAll(/^fn (\w+)\(/gm)].map((m) => m[1]));
 (async () => {
   for (const [, scene] of readme.matchAll(/```nim\n(import three\n[^]*?)```/g)) { let said = ''; try { build(scene); await rehearse(scene); } catch (e) { said = e.message; } ok('a scene in the README', !said, said); }

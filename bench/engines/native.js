@@ -9,7 +9,7 @@ const ours = fs.mkdtempSync(path.join(os.tmpdir(), 'three-engines-')); process.o
 // way 0: the engine keeps the things, and knows where they are. way 1: the program works out every matrix itself, and hands all of them over at once
 const ALL = [
   { name: 'three.sp', run: (kind, way, n, f) => { fs.writeFileSync(`${ours}/bench.txt`, `${n} ${f} ${kind}\n`); return [`${ours}/bench`, [], { cwd: ours }]; }, kinds: KINDS, start() {
-    for (const [f, from] of [['three.sp', top], ['bench.sp', path.join(top, 'bench')]]) fs.copyFileSync(path.join(from, f), `${ours}/${f}`); return spawnSync(process.execPath, [path.join(home, 'bin/sprout'), 'build', 'bench.sp', '-o', 'bench'], { cwd: ours }).status === 0; } },
+    for (const [f, from] of [['three.spr', top], ['bench.spr', path.join(top, 'bench')]]) fs.copyFileSync(path.join(from, f), `${ours}/${f}`); return spawnSync(process.execPath, [path.join(home, 'bin/sprout'), 'build', 'bench.spr', '-o', 'bench'], { cwd: ours }).status === 0; } },
   { name: 'Bevy', file: built('bevybench'), also: [1, cores], run: (kind, way, n, f, t) => [built('bevybench'), [n, f, kind, t]], kinds: ['turn', 'wave', 'groups', 'look', 'make', 'shapes', 'pick'] },
   { name: 'Godot', file: process.env.GODOT, run: (kind, way, n, f) => [process.env.GODOT, ['--headless', '--fixed-fps', '60', '--path', here('godot'), '--script', 'bench.gd', '--', n, f, kind, way]], kinds: ['turn', 'wave', 'groups', 'make', 'shapes', 'pick'], hand: ['turn'] },
   { name: 'Stride', file: built('stridebench.dll'), also: [1, cores], run: (kind, way, n, f, t) => ['dotnet', [built('stridebench.dll'), n, f, kind], { env: { ...process.env, DOTNET_PROCESSOR_COUNT: `${t}` } }], kinds: ['turn', 'wave', 'groups', 'make'] },

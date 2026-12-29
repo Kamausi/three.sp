@@ -30,8 +30,8 @@ fn rays(w: three.World, n: int, v: [float]) -> [float] {
   all
 }
 `;
-const modules = { three: fs.readFileSync(path.join(root, 'three.sp'), 'utf8') }, errors = S.compile(src, { modules, wasm: false }).errors;
-if (errors.length) { console.log(errors.map((e) => S.report(src, e, 'rays.sp', modules)).join('\n')); process.exit(1); }
+const modules = { three: fs.readFileSync(path.join(root, 'three.spr'), 'utf8') }, errors = S.compile(src, { modules, wasm: false }).errors;
+if (errors.length) { console.log(errors.map((e) => S.report(src, e, 'rays.spr', modules)).join('\n')); process.exit(1); }
 const { fns, skipped } = await S.open(src, { modules }); if (skipped && skipped.length) { console.log(skipped); process.exit(1); }
 
 const [part, parts] = (process.env.PART || '0/1').split('/').map(Number); let turn = 0; const mine = () => turn++ % parts === part;

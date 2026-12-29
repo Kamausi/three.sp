@@ -19,8 +19,8 @@ for (const o of native ? ['O2', 'O3', 'Ofast'] : []) {
 if (native && has('dotnet')) add('C#', 'native', ['dotnet', ['build', '-c', 'Release', '-o', `${out}/cs`, `--property:BaseIntermediateOutputPath=${out}/csobj/`], { cwd: path.join(__dirname, 'cs'), env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' } }], [`${out}/cs/cs`]);
 for (const o of web && has('clang') ? ['O2', 'O3', 'Ofast'] : []) add('C', 'web', ['clang', ['--target=wasm32-wasi', `-${o}`, '-msimd128', '-mbulk-memory', '-Wl,-z,stack-size=1048576', '-o', `${out}/c_${o}.wasm`, 'bench.c', '-lm']], [process.execPath, '--no-warnings', path.join(__dirname, 'run_wasm.mjs'), `${out}/c_${o}.wasm`]);
 if (native) {
-  fs.mkdirSync(`${out}/sp`, { recursive: true }); for (const [f, from] of [['three.sp', top], ['bench.sp', __dirname]]) fs.copyFileSync(path.join(from, f), `${out}/sp/${f}`);
-  add('three.sp', 'native', [process.execPath, [path.join(home, 'bin/sprout'), 'build', 'bench.sp', '-o', 'bench'], { cwd: `${out}/sp` }], null);
+  fs.mkdirSync(`${out}/sp`, { recursive: true }); for (const [f, from] of [['three.spr', top], ['bench.spr', __dirname]]) fs.copyFileSync(path.join(from, f), `${out}/sp/${f}`);
+  add('three.sp', 'native', [process.execPath, [path.join(home, 'bin/sprout'), 'build', 'bench.spr', '-o', 'bench'], { cwd: `${out}/sp` }], null);
 }
 if (web) add('three.sp', 'web', null, [process.execPath, path.join(__dirname, 'run_web.js')]);
 

@@ -1,7 +1,7 @@
-// The page of examples/shapes.sp as it stands on claude.ai (see CLAUDE.md): the built file, with a line that says what to do and a description for searching.
+// The page of examples/shapes.spr as it stands on claude.ai (see CLAUDE.md): the built file, with a line that says what to do and a description for searching.
 //   node tools/demo.js out/index.html
-const fs = require('fs'), path = require('path'), { build } = require('../build.js'), src = fs.readFileSync(path.join(__dirname, '..', 'examples', 'shapes.sp'), 'utf8');
-let html = build(src, { name: 'shapes.sp', title: 'Shapes in three.sp' });
+const fs = require('fs'), path = require('path'), { build } = require('../build.js'), src = fs.readFileSync(path.join(__dirname, '..', 'examples', 'shapes.spr'), 'utf8');
+let html = build(src, { name: 'shapes.spr', title: 'Shapes in three.sp' });
 const put = (a, b) => { if (html.split(a).length !== 2) throw new Error(`the page has changed: where is ${a}?`); html = html.replace(a, () => b); };
 put('<title>Shapes in three.sp</title>\n', `<title>Shapes in three.sp</title>
 <meta name="claude:search" content="A 3D scene that runs in the page: twelve shapes (box, ball, ring, knot and so on) turn on a chequered floor under a blue sky, with shadows. Drag to look round, use the wheel or two fingers to go nearer, tap a shape to give it another colour. Made with three.sp, a library for 3D scenes in the Sprout language, in the manner of three.js.">

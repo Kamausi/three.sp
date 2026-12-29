@@ -12,7 +12,7 @@
 
 | File | What it does |
 |---|---|
-| `three.sp` | All the thinking, in the order of its headings: numbers, the world, shapes, lights, camera, the person, a frame, taps. Runs without a page too, also natively |
+| `three.spr` | All the thinking, in the order of its headings: numbers, the world, shapes, lights, camera, the person, a frame, taps. Runs without a page too, also natively |
 | `host.js` | The page's half: WebGL 2, the shaders, the mouse, fingers and keys. Copied as text into every page, so it can use nothing from outside itself |
 | `build.js` | One HTML file out of a scene: adds the functions that the page calls (`whole`), compiles, plays three frames to find mistakes (`rehearse`) and fills in `page.html` |
 | `examples/` | Four scenes. `docs/*.png` are pictures of them (`tools/shot.js`). `tools/windmill.py` made the model in one of them (Blender's own Python: `pip install bpy`) |
@@ -38,7 +38,7 @@ A new shape ends with `shape`, which looks for the ball around its corners. If i
 
 A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Once nothing has changed for a hundred rays, the things get boxes: 32 balls in each, 32 of those boxes in the next (`box_things`), and `search` goes through what's ahead, the nearest first. A shape has the same around its triangles from the first ray on that comes near it (`sides_of`). `flags[8]` counts changes, in `stretch`: that's how a ray knows that its boxes are old.
 
-**Models from files** (`model`, at the end of `three.sp`): the text part of a `.glb` file is read once into lists (`json_of`), then every mesh becomes shapes, every material a paint, and the nodes of the scene become things and groups, each once. Whatever is wrong with a file, reading it must come to an end and may only stop for what `model` requires.
+**Models from files** (`model`, at the end of `three.spr`): the text part of a `.glb` file is read once into lists (`json_of`), then every mesh becomes shapes, every material a paint, and the nodes of the scene become things and groups, each once. Whatever is wrong with a file, reading it must come to an end and may only stop for what `model` requires.
 
 **Pictures**: `picture_of` says how each of them is to be read. One from a file stays as it is in `scans`; the browser reads it (`photo` in `host.js`), and until it has, its paint has no picture. `maps` has what only some paints need: pictures for bumps, roughness, glow and shade, and holes. Such a paint has a program of its own on the graphics card (`FRAG(true)`: the lines that begin with `MORE`), so that all others stay as quick as they are.
 
@@ -46,7 +46,7 @@ A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Onc
 
 **A slow graphics card** (`pacer` in `host.js`): pictures that come too late mean fewer dots, down to half as many across; pictures that come in time for a while mean more again. `tests/pace.js` plays it against made-up cards and screens, hours of frames in a second. The rules come from optimize-three by Max Liebscher (MIT).
 
-**What a page carries**: `build.js` leaves out of `host.js` its notes and indentation, the `MORE` lines if no paint of the scene can need them, and whatever is marked for something that the scene doesn't use: pictures from files (`//@photos`), light from all round (`//@round` and the lines that begin with `ROUND`), lacquer (`COAT`). `kept` in `hostFor` says what needs what. Of `three.sp`, the compiler takes only the functions that the scene reaches.
+**What a page carries**: `build.js` leaves out of `host.js` its notes and indentation, the `MORE` lines if no paint of the scene can need them, and whatever is marked for something that the scene doesn't use: pictures from files (`//@photos`), light from all round (`//@round` and the lines that begin with `ROUND`), lacquer (`COAT`). `kept` in `hostFor` says what needs what. Of `three.spr`, the compiler takes only the functions that the scene reaches.
 
 ## Rules
 
@@ -57,14 +57,14 @@ A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Onc
 - **One small `try` in every round** of a loop that writes to lists, not one around the loop: that would note every write for undoing.
 - **What there is about things lies in lists of its own**: all x, all y, all z. A loop over those works on eight things at a time natively, and on two in a browser, as long as a round starts with nothing but sums, sines and conditions, and only then does what has to happen in order. So `inside_walls`, `row_angles`, `near_ray` and their like take plain lists and no `World`, and have no other loop in them that isn't over a fixed number.
 - **Nothing that didn't change is worked out or written again**, and lists that a scene may not need are made when they're needed (`room_for_turns`, `room_for_sizes`, `room_for_groups`).
-- The programs in `bench/` stay as they are while three.sp gets quicker. Only `drawn` and `corners` in `bench.sp`, which aren't timed, follow how three.sp keeps things.
+- The programs in `bench/` stay as they are while three.sp gets quicker. Only `drawn` and `corners` in `bench.spr`, which aren't timed, follow how three.sp keeps things.
 - `host.js` copies a list's numbers before it calls into the program again: they're only there until then.
 
 ## Testing
 
 `tests/numbers.mjs`, `tests/rays.mjs`, `tests/models.mjs`, `tests/pixels.js`, `tests/photos.js` and `tests/speed.js` need three.js 0.188 (`THREE=` its folder), the last three and `tests/page.js` Playwright, `tests/everywhere.js` clang. Sprout's compiler is taken from `../Sprout`, or `SPROUT=folder`.
 
-- `node tests/numbers.mjs [seed]` after any change to `three.sp` (15 seconds); add every new shape, and whatever three.js can say too. Its crowds of things that change at random are what finds a row that wasn't written anew: one where they move, turn, grow, hide and change groups, and a plain one where they're only placed, for the pieces without rows. A new way to change a thing belongs in there.
+- `node tests/numbers.mjs [seed]` after any change to `three.spr` (15 seconds); add every new shape, and whatever three.js can say too. Its crowds of things that change at random are what finds a row that wasn't written anew: one where they move, turn, grow, hide and change groups, and a plain one where they're only placed, for the pieces without rows. A new way to change a thing belongs in there.
 - `node tests/rays.mjs [seed]` after a change to what's under the finger, or to `stretch` (a minute; `PART=0/4` to `3/4` at once: 20 seconds). It compares 38,000 rays with three.js, before the things have boxes and after, with changes in between.
 - `node tests/models.mjs [rounds]` after a change to what reads models (5 seconds): files by three.js's own exporter and files written there, and `rounds` broken ones.
 - `node tests/pixels.js [folder for pictures]` and `node tests/photos.js [folder]` after a change to `host.js`, light or shadows. Look at the pictures too.

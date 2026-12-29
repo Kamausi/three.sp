@@ -27,7 +27,7 @@ fn frame(w: three.World, time: float, dt: float) {
 git clone https://github.com/Kamausi/Sprout
 git clone https://github.com/Kamausi/three.sp
 cd three.sp
-node build.js examples/shapes.sp                  # makes shapes.html: open it
+node build.js examples/shapes.spr                  # makes shapes.html: open it
 ```
 
 Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a browser.
@@ -118,13 +118,13 @@ Every thing in a scene has a number, which `mesh` and `group` give back. Colours
 | The person | `mouse_x` `mouse_y` `mouse_down` `tapped` `key`; `pick` (what's under the finger) `ray` |
 | Numbers | `pi` `v3` `add` `sub` `scale` `dot` `cross` `length` `unit` `mix`; `turn_of` `turn_round` `both_turns` `turned` `between` |
 
-What each one takes is written above it in [three.sp](three.sp).
+What each one takes is written above it in [three.spr](three.spr).
 
 Mistakes such as a number that no thing has, or a group put into itself, stop the program with a message instead of drawing something odd. `build.js` plays the first three frames before it writes the page, so most of them show up there.
 
 The first line of a scene, if it's a comment, is what the page tells people who can't see it.
 
-**More than a scene.** `start` may give back a struct of your own with a `world: three.World` in it; `frame` then gets that struct. Keep what changes in lists. [examples/planets.sp](examples/planets.sp) does this. Other `.sp` files beside the scene can be imported.
+**More than a scene.** `start` may give back a struct of your own with a `world: three.World` in it; `frame` then gets that struct. Keep what changes in lists. [examples/planets.spr](examples/planets.spr) does this. Other `.spr` files beside the scene can be imported.
 
 **Models and pictures from files.** `embed_bytes("windmill.glb")` puts a file that lies beside the scene into the page, and `three.model` puts what's in it into the scene: shapes, paints, pictures, and what holds what. Any 3D program can save a `.glb` file (glTF 2.0). Its parts keep their names, so they can be moved:
 
@@ -135,7 +135,7 @@ three.turn(w, three.part(w, mill, "sails"), 0.0, 0.0, time)
 
 ![A windmill of bricks on a hill](docs/windmill.png)
 
-[examples/windmill.sp](examples/windmill.sp) is the whole scene. `three.photo(w, embed_bytes("wood.jpg"))` is a picture for a paint: `wrap` lays it on, `bumps` takes it for a picture of bumps.
+[examples/windmill.spr](examples/windmill.spr) is the whole scene. `three.photo(w, embed_bytes("wood.jpg"))` is a picture for a paint: `wrap` lays it on, `bumps` takes it for a picture of bumps.
 
 **Light from real surroundings.** `three.panorama(w, embed_bytes("harbour.hdr"), 1.0)` takes a picture of everything round a place (an `.hdr` file; there are thousands of free ones), puts it behind the scene, and lights the scene with it: metal mirrors it, plastic shines with it, and what's rough gets its colours. `three.studio(w, 1.0)` does the same without a file, with the lamps of a photographer's studio.
 
@@ -144,7 +144,7 @@ three.turn(w, three.part(w, mill, "sails"), 0.0, 0.0, time)
 
 ## How it works
 
-- [three.sp](three.sp) does all the thinking: shapes, matrices, camera, what's in view, what goes together, what's under the finger. It's plain Sprout, so it also runs without a page, natively too.
+- [three.spr](three.spr) does all the thinking: shapes, matrices, camera, what's in view, what goes together, what's under the finger. It's plain Sprout, so it also runs without a page, natively too.
 - [host.js](host.js) hands the finished lists to the graphics card, and holds the shaders.
 - [build.js](build.js) compiles a scene to WebAssembly and puts everything into [page.html](page.html).
 
