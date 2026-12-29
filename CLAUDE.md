@@ -42,7 +42,11 @@ A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Onc
 
 **Pictures**: `picture_of` says how each of them is to be read. One from a file stays as it is in `scans`; the browser reads it (`photo` in `host.js`), and until it has, its paint has no picture. `maps` has what only some paints need: pictures for bumps, roughness, glow and shade, and holes. Such a paint has a program of its own on the graphics card (`FRAG(true)`: the lines that begin with `MORE`), so that all others stay as quick as they are.
 
-**What a page carries**: `build.js` leaves out of `host.js` its notes and indentation, the `MORE` lines if no paint of the scene can need them, and the lines that end in `//@photos` if it has no pictures from files (`hostFor`). Of `three.sp`, the compiler takes only the functions that the scene reaches.
+**Light from all round** (`panorama`, `studio`): `look[21]` says what shines, and `surround` in `host.js` makes a cube of half-float pictures of it, a blurred one for every roughness, the way three.js's `PMREMGenerator` does (`ROUND`: read the dots, sharp levels, rough levels, soften). That's done once, when the light changes. An `.hdr` file is read in Sprout (`hdr_in`, `unpack_hdr`), and keeps its four bytes a dot. The studio's boxes and lamps are three.js's `RoomEnvironment`, traced in the shader.
+
+**A slow graphics card** (`pacer` in `host.js`): pictures that come too late mean fewer dots, down to half as many across; pictures that come in time for a while mean more again. `tests/pace.js` plays it against made-up cards and screens, hours of frames in a second. The rules come from optimize-three by Max Liebscher (MIT).
+
+**What a page carries**: `build.js` leaves out of `host.js` its notes and indentation, the `MORE` lines if no paint of the scene can need them, and whatever is marked for something that the scene doesn't use: pictures from files (`//@photos`), light from all round (`//@round` and the lines that begin with `ROUND`), lacquer (`COAT`). `kept` in `hostFor` says what needs what. Of `three.sp`, the compiler takes only the functions that the scene reaches.
 
 ## Rules
 
@@ -65,6 +69,7 @@ A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Onc
 - `node tests/models.mjs [rounds]` after a change to what reads models (5 seconds): files by three.js's own exporter and files written there, and `rounds` broken ones.
 - `node tests/pixels.js [folder for pictures]` and `node tests/photos.js [folder]` after a change to `host.js`, light or shadows. Look at the pictures too.
 - `node tests/page.js` for whatever only a page can show.
+- `node tests/pace.js` (one second) after a change to `pacer` in `host.js`: when a picture gets fewer dots.
 - `node tests/docs.js` after a new function, or a change to the README or `docs/from-three.md`: it runs what's written there, and wants every function named.
 - `node tests/speed.js` when nothing else runs; its table goes into the README.
 - `node bench/run.js` after a change that could cost speed, also when nothing else runs (five minutes; `node bench/run.js 50000 100 2 make,look` for some of it). Its tables go into `bench/README.md` and the README.
@@ -76,9 +81,9 @@ https://claude.ai/artifact/3Y1pQx2MFtAC7qd7txHYbz, private to Kamausi: `node too
 
 ## Next
 
-1. Animation clips and bones, then colours in a model's corners.
-2. Taking shapes, paints and things away again.
-3. Shadows from lamps and spots; more than 8 lights.
-4. Smaller pages: most of one is the program itself (450 functions in WebAssembly for the README's scene).
-5. Physics.
-6. WebGPU, for what the graphics card could work out itself.
+The goal: three.sp can do whatever three.js can, and quicker. `docs/from-three.md` ends with what isn't there yet, in the order in which it comes: animation clips and bones first, each with a race against three.js. Besides that:
+
+1. Taking shapes, paints and things away again.
+2. Smaller pages: most of one is the program itself (450 functions in WebAssembly for the README's scene).
+3. Memory that's written in full right away doesn't have to be cleared first: a third of what making a knot takes natively. That's a job for the compiler.
+4. Physics, in a module of its own, after the example of Rapier, Jolt and cannon-es: boxes, balls and capsules first.

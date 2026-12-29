@@ -34,7 +34,7 @@ Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a br
 
 ## How it compares with three.js
 
-**The same picture.** Six scenes (sun, lamp, spotlight, fog, film look, flat view) drawn by both are 0.03 to 0.06 out of 255 apart on average, and a model from a file, with every kind of picture on it, 0.01 at most. All shapes have the same corners in the same order, and matrices, views and taps give the same numbers ([tests](tests)).
+**The same picture.** Six scenes (sun, lamp, spotlight, fog, film look, flat view) drawn by both are 0.03 to 0.06 out of 255 apart on average, a model from a file, with every kind of picture on it, 0.01 at most, and metal, plastic and lacquer in the light of a studio 0.05. All shapes have the same corners in the same order, and matrices, views and taps give the same numbers ([tests](tests)).
 
 **Five to eighteen times faster, and from 10,000 things on faster than three.js grouped by hand, too.** Things that share a shape and a paint are drawn in one go by themselves. In three.js you have to do that yourself, with `InstancedMesh`. The page's own time for one frame in which every cube turns:
 
@@ -46,18 +46,41 @@ Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a br
 
 What the graphics card does after that isn't in these times: they were taken on a machine without one. If only the camera moves, or only some things do, three.sp sends the graphics card only what's different. Try it: `node tests/speed.js`.
 
-**Smaller.** The scene above is one file of 238 KB, or 77 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
+**Smaller.** The scene above is one file of 241 KB, or 78 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
 
-**It does less.** three.js can do far more. This isn't there yet:
-
-- animation clips, bones, morphing: a model from a file stands still until your program moves its parts
-- files packed with Draco or meshopt, and colours that a model keeps in its corners
-- shadows from lamps and spotlights: one sun throws them
-- more than 8 lights at once
-- glass that bends light; effects over the whole picture; your own shaders
-- WebGPU, VR, sound, text
+**It does less.** three.js can do far more: animation clips and bones, effects over the whole picture, shadows from lamps, glass that bends light, your own shaders, VR and much else. [What isn't there yet, and in which order it's coming](docs/from-three.md#what-isnt-there-yet).
 
 A browser without WebGL 2 shows a message instead of the scene.
+
+**On slow devices** a scene stays smooth by itself: if the graphics card can't keep up, the picture gets fewer dots, a step at a time, and more again as soon as it can. A picture that stands still always has all of them, and costs nothing: as long as nothing changes, nothing is drawn.
+
+## How it compares with other 3D engines
+
+The same work in seventeen of them, each done as its own handbook does it: milliseconds of the processor for one frame, up to the graphics driver. Some can also be handed a finished list by a program that works out everything itself ("by hand"). The next best of each:
+
+| 50,000 things, in a browser | three.sp | the next engine | the quickest by hand |
+|---|---:|---:|---:|
+| every thing turns | **2.66** | deck.gl 7.40 | Babylon.js 3.89 |
+| every thing moves, four shapes | **1.29** | deck.gl 4.46 | deck.gl 3.08 |
+| groups of 49 turn | **2.12** | Filament 17.3 | three.js 2.59 |
+| only the camera moves | **0.37** | deck.gl 0.91 | Babylon.js 0.42 |
+| see-through, sorted by depth | **2.45** | three.js 67.8 | three.js 8.85 |
+| a new scene | **2.53** | deck.gl 6.75 | deck.gl 3.99 |
+| a knot and a ball, 80,000 corners | **1.27** | three.js 19.4 |  |
+| 100 rays, 1,000 knots | **0.22** | Babylon.js 27.0 |  |
+
+| 50,000 things, natively | three.sp | the next engine | the quickest by hand |
+|---|---:|---:|---:|
+| every thing turns | **0.79** | Stride 2.25 | bgfx 1.33 |
+| every thing moves, four shapes | **0.50** | Stride 1.72 | raylib 0.64 |
+| groups of 49 turn | **0.62** | Stride 0.89 | raylib 0.75 |
+| only the camera moves | 0.038 | Bevy 1.45 | bgfx **0.0012** |
+| see-through, sorted by depth | **0.63** |  | bgfx 2.26 |
+| a new scene | 1.01 | Bevy 26.3 | bgfx **0.15** |
+| a knot and a ball, 80,000 corners | 0.67 | Bevy 2.62 | wgpu **0.47** |
+| 100 rays, 1,000 knots | **0.027** | Open3D 0.031 | raylib 4.05 |
+
+Among engines that keep track of the things, three.sp is ahead everywhere. By hand, natively, somebody is quicker at three of the eight. Also timed: PlayCanvas, CesiumJS, Godot, Kiss3d, PyVista, Ursina and Blender. Unreal, Unity, RealityKit and O3DE couldn't be, so nothing is claimed about them. [All of them, and what's fair about it and what isn't](bench/engines/README.md).
 
 ## How it compares with C
 
@@ -85,12 +108,12 @@ Every thing in a scene has a number, which `mesh` and `group` give back. Colours
 | | |
 |---|---|
 | Shapes | `box` `box_of` `plane` `sphere` `circle` `ring` `cylinder` `cone` `capsule` `torus` `torus_knot` `lathe` `tetrahedron` `octahedron` `dodecahedron` `icosahedron` `custom` `lines` `grid` |
-| Paints | `paint` (real), `matt`, `unlit`; `rough` `metal` `glow` `solid` `both_sides` `recolor` |
+| Paints | `paint` (real), `matt`, `unlit`; `rough` `metal` `lacquer` `glow` `solid` `both_sides` `recolor` |
 | Pictures | `photo` (from a file) `picture` `checks`; `wrap` `slide` (where they go); `bumps` `rough_by` `glow_by` `shade_by` `cut_out` |
 | Models | `model` (from a file) `part` `has_part`; `is_model` `is_packed` |
 | Things | `mesh` `group` `put` (in a group); `place` `move` `turn` `spin` `face` `size` `show` `tint` `reshape` `repaint`; `where` `place_of` `matrix_of` `get_turn` `set_turn` `is_in` |
 | Lights | `ambient` `hemisphere` `sun` `lamp` `spot`; `move_light` `dim` `shadows` |
-| Round the scene | `background` `sky` `fog` `film` |
+| Round the scene | `background` `sky` `fog` `film`; `panorama` `studio` `around` (light from real surroundings) |
 | Camera | `eye` `look_at` `lens` `flat_lens` `wide` (for phones held upright) `orbit`; `eye_of` `target_of` |
 | The person | `mouse_x` `mouse_y` `mouse_down` `tapped` `key`; `pick` (what's under the finger) `ray` |
 | Numbers | `pi` `v3` `add` `sub` `scale` `dot` `cross` `length` `unit` `mix`; `turn_of` `turn_round` `both_turns` `turned` `between` |
@@ -114,6 +137,8 @@ three.turn(w, three.part(w, mill, "sails"), 0.0, 0.0, time)
 
 [examples/windmill.sp](examples/windmill.sp) is the whole scene. `three.photo(w, embed_bytes("wood.jpg"))` is a picture for a paint: `wrap` lays it on, `bumps` takes it for a picture of bumps.
 
+**Light from real surroundings.** `three.panorama(w, embed_bytes("harbour.hdr"), 1.0)` takes a picture of everything round a place (an `.hdr` file; there are thousands of free ones), puts it behind the scene, and lights the scene with it: metal mirrors it, plastic shines with it, and what's rough gets its colours. `three.studio(w, 1.0)` does the same without a file, with the lamps of a photographer's studio.
+
 ![A sun with four planets](docs/planets.png)
 ![10,000 boxes moving in waves](docs/waves.png)
 
@@ -130,10 +155,11 @@ They need Playwright and three.js 0.188 (`npm install playwright three@0.188`, o
 ```
 node tests/numbers.mjs       # shapes, matrices, views and taps against three.js
 node tests/rays.mjs          # what's under the finger: 38,000 rays against three.js
-node tests/models.mjs        # models from files against three.js, and 400 broken files
+node tests/models.mjs        # models and .hdr files against three.js, and 400 broken files
 node tests/pixels.js         # the same scenes, dot by dot against three.js
-node tests/photos.js         # the same with models and pictures from files
-node tests/page.js           # dragging, tapping, keys, shadows, glass, a lost graphics card
+node tests/photos.js         # the same with models, pictures and surroundings from files
+node tests/page.js           # dragging, tapping, keys, shadows, glass, a slow or lost graphics card
+node tests/pace.js           # how many dots a picture gets, against made-up graphics cards (needs neither)
 node tests/everywhere.js     # the same answers natively and as JavaScript (needs clang)
 node tests/docs.js           # what's written here and in docs/ (needs neither)
 node tests/speed.js          # the table above

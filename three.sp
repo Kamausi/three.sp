@@ -142,8 +142,10 @@ fn world() -> World {
     # eye, what it looks at, which way is up, angle of view, near, far, height of a flat view (0: a view with depth), width / height, how much that has to be at least
     camera: [0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 50.0, 0.1, 1000.0, 0.0, 1.0, 0.0],
     view: array(16, 0.0), proj: array(16, 0.0), shade: array(16, 0.0), planes: array(24, 0.0),
-    # background, fog's colour, fog from, fog to, brightness, film look; sky above, at the horizon, ground; is there a sky; shadows reach
-    look: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    # background, fog's colour, fog from, fog to, brightness, film look; sky above, at the horizon, ground; what's behind everything: 0 a colour, 1 the sky, 2 the panorama;
+    # shadows reach; what shines from all round: 0 the sky if there is one, 1 the panorama, 2 the studio; how strongly, how far that's turned, how blurred the panorama is
+    # behind things, and which picture it is
+    look: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
     # does who holds whom have to be worked out again; how many things there were when it was; is it new. Has all of `drawn` to be written anew; how often something in it
     # was; was that all of it; has a thing come, or been shown again; and how often the shadows were.
     # How often anything at all was, and how many things have been counted (see `come`)
@@ -440,7 +442,7 @@ fn numbers_of(w: World, i: int) -> int { picture_of(w, w.pictures[4 * i] or 0, w
 
 # Twelve numbers for each paint, once one of them has more pictures than that with its colour (-1: it hasn't): which one says how it's bumpy, how strongly across and up; which one how rough
 # and how much like metal it is; where it glows; how dark its corners are, and how strongly; below which solidness there's nothing at all; how far its pictures are turned; 1.0: it
-# doesn't hide what's drawn after it, although that lies behind it.
+# doesn't hide what's drawn after it, although that lies behind it; how much lacquer is on it, and how rough that is.
 fn map_at(w: World, p: int, k: int, x: float) {
   for i in len(w.maps) / 12..p + 1 { for y in [-1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0] { push(w.maps, y) } }
   put_at(w.maps, 12 * p + k, x)
@@ -457,8 +459,60 @@ fn glow_by(w: World, p: int, picture: int) requires is_paint(w, p) && is_picture
 fn shade_by(w: World, p: int, picture: int, strength: float) requires is_paint(w, p) && is_picture(w, picture) { map_at(w, p, 5, float(numbers_of(w, picture))); map_at(w, p, 6, strength) }
 # Leaves, fences: where its picture is less solid than that, there's nothing.
 fn cut_out(w: World, p: int, below: float) requires is_paint(w, p) { map_at(w, p, 7, below) }
+# A clear lacquer over the paint, as on a car or a piano: `much` from 0.0 to 1.0, `rough_` as in `rough`, for the lacquer alone (three.js: clearcoat).
+fn lacquer(w: World, p: int, much: float, rough_: float) requires is_paint(w, p) { map_at(w, p, 10, much); map_at(w, p, 11, rough_) }
 # Two by two squares.
 fn checks(w: World, a: int, b: int) -> int { picture(w, 2, 2, [a, b, b, a]) }
+
+# An .hdr file (Radiance): some lines of text, one with how high and how wide it is, and then a row of dots after the other, the one at the top first. Four bytes for each dot: red, green, blue,
+# and how often that's doubled. Where its dots begin, how many there are, and whether they're packed; wide is 0 if the file isn't long enough for so many.
+struct Scan { at: int, wide: int, high: int, packed: bool }
+fn is_hdr(file: bytes) -> bool <pure> { byte_at(file, 0) == 35 && byte_at(file, 1) == 63 }
+fn past(b: bytes, from: int, what: int) -> int <pure> { var i = from; while i < len(b) && byte_at(b, i) != what { i += 1 }; i + 1 }
+fn digits_at(b: bytes, from: int) -> int <pure> { var x = 0; var i = from; while x < 100000 && byte_at(b, i) >= 48 && byte_at(b, i) <= 57 { x = 10 * x + byte_at(b, i) - 48; i += 1 }; x }
+fn hdr_in(file: bytes) -> Scan <pure> {
+  var i = past(file, 0, 10)
+  while i < len(file) && i < 10000 && (byte_at(file, i) != 45 || byte_at(file, i + 1) != 89) { i = past(file, i, 10) }      # -Y 512 +X 1024
+  let x = past(file, i + 3, 32)
+  let wide = digits_at(file, x + 3)
+  let high = digits_at(file, i + 3)
+  let from = past(file, x, 10)
+  let packed = wide >= 8 && byte_at(file, from) == 2 && byte_at(file, from + 1) == 2 && 256 * byte_at(file, from + 2) + byte_at(file, from + 3) == wide
+  let least = high * (if packed { 4 + 8 * ((wide + 126) / 127) } else { 4 * wide })      # (what a file has to have for that, however well it's packed)
+  let fine = byte_at(file, x) == 43 && byte_at(file, x + 1) == 88 && wide < 32768 && least > 0 && from + least <= len(file)
+  Scan { at: from, wide: if fine { wide } else { 0 }, high: high, packed: packed }
+}
+# Its dots, the bottom row first. Most files are packed: in every row first all of the red, then all of the green and so on, and a number beyond 128 says how often the next one comes.
+fn hdr(w: World, file: bytes) -> int {
+  let s = hdr_in(file)
+  let dots = new_bytes(4 * s.wide * s.high)
+  if s.packed { unpack_hdr(file, s.at, s.wide, s.high, dots) } else { for y in 0..s.high { try { copy_bytes(dots, 4 * s.wide * (s.high - 1 - y), file, s.at + 4 * s.wide * y, 4 * s.wide) } else { } } }
+  push(w.scans, dots)
+  picture_of(w, s.wide, s.high, len(w.scans) - 1, 128)
+}
+fn unpack_hdr(file: bytes, from: int, wide: int, high: int, dots: bytes) {
+  var i = from
+  for y in 0..high {
+    i += 4
+    for k in 0..4 {
+      var to = 4 * wide * (high - 1 - y) + k
+      let end = to + 4 * wide
+      while to < end {
+        let c = byte_at(file, i)
+        if c > 128 {
+          let n = min(c - 128, (end - to) / 4)
+          let x = byte_at(file, i + 1)
+          for j in 0..n { try { dots[to + 4 * j] = x } else { } }
+          to += 4 * n; i += 2
+        } else {
+          let n = min(max(c, 1), (end - to) / 4)
+          for j in 0..n { try { dots[to + 4 * j] = file[i + 1 + j] } else { } }
+          to += 4 * n; i += 1 + n
+        }
+      }
+    }
+  }
+}
 
 # ---- shapes ----
 # The same corners, in the same order, as three.js makes. Both kinds of rows are written just as the graphics card gets them:
@@ -980,7 +1034,20 @@ fn background(w: World, color: int) { set3(w.look, 0, color_of(color)); put_at(w
 # Things fade into this colour, from `near` to `far` away.
 fn fog(w: World, color: int, near: float, far: float) { set3(w.look, 3, color_of(color)); put_at(w.look, 6, near); put_at(w.look, 7, far) }
 # A sky behind everything, that also shines on things and shows in metal.
-fn sky(w: World, above: int, horizon: int, ground: int) { set3(w.look, 10, color_of(above)); set3(w.look, 13, color_of(horizon)); set3(w.look, 16, color_of(ground)); put_at(w.look, 19, 1.0) }
+fn sky(w: World, above: int, horizon: int, ground: int) { set3(w.look, 10, color_of(above)); set3(w.look, 13, color_of(horizon)); set3(w.look, 16, color_of(ground)); put_at(w.look, 19, 1.0); put_at(w.look, 21, 0.0) }
+# Real surroundings: a picture that goes all the way round, twice as wide as it's high. It stands behind everything, shines on things, and shows in whatever is smooth. In an .hdr file
+# the sun is as bright as the sun is, and that's what looks real; other pictures will do too. `background` after it: only its light. (three.js: scene.environment and scene.background)
+fn panorama(w: World, file: bytes, strength: float)
+  requires len(file) > 0
+  requires !is_hdr(file) || hdr_in(file).wide > 0      # an .hdr file that's whole, with its first row at the top
+{
+  let p = if is_hdr(file) { hdr(w, file) } else { push(w.scans, file); picture_of(w, 0, 0, len(w.scans) - 1, 16) }
+  put_at(w.look, 19, 2.0); put_at(w.look, 21, 1.0); put_at(w.look, 22, strength); put_at(w.look, 25, float(p))
+}
+# Light from all round as a photographer has it: a room with lamps, which only shows in things that are smooth. Metal and lacquer look real in it, and it needs no file (three.js: RoomEnvironment).
+fn studio(w: World, strength: float) { put_at(w.look, 21, 2.0); put_at(w.look, 22, strength); if at(w.look, 19) == 2.0 { put_at(w.look, 19, 0.0) } }
+# Turns the panorama, or the studio, round the scene, and blurs the panorama behind things: 0.0 is sharp, 1.0 is nothing but colours.
+fn around(w: World, angle: float, blur: float) { put_at(w.look, 23, angle); put_at(w.look, 24, min(max(blur, 0.0), 1.0)) }
 # Very bright places lose their colour softly, as on film (three.js: ACESFilmicToneMapping). 1.0 is neither brighter nor darker.
 fn film(w: World, brightness: float) { put_at(w.look, 8, brightness); put_at(w.look, 9, 1.0) }
 
@@ -2277,7 +2344,7 @@ fn row_of(g: Glb, i: int) -> Row {
   # (a row that goes on beyond the end of the file counts for nothing)
   if row.at < 0 || row.step <= 0 || row.many < 0 || row.many > len(g.bin) || row.at + row.step * (row.many - 1) + wide * long_of(sort_) > len(g.bin) { no_row() } else { row }
 }
-fn byte_at(b: bytes, i: int) -> int { b[i] or 0 }
+fn byte_at(b: bytes, i: int) -> int <pure> { b[i] or 0 }
 fn whole_at(b: bytes, i: int, sort_: int) -> int {
   if sort_ == 5125 { (read_i32(b, i) or 0) & 0xffffffff }
   else if sort_ == 5123 { byte_at(b, i) + 256 * byte_at(b, i + 1) }
@@ -2393,6 +2460,8 @@ fn paint_in(w: World, g: Glb, i: int) -> int {
   let more = field(d, m, "extensions")
   set3(w.paints, 16 * p + 8, scale(three_in(d, field(d, m, "emissiveFactor"), 0.0), number(d, field(d, field(d, more, "KHR_materials_emissive_strength"), "emissiveStrength"), 1.0)))
   if field(d, more, "KHR_materials_unlit") >= 0 { put_at(w.paints, 16 * p + 7, 2.0) }
+  let coat = field(d, more, "KHR_materials_clearcoat")
+  if number(d, field(d, coat, "clearcoatFactor"), 0.0) > 0.0 { lacquer(w, p, number(d, field(d, coat, "clearcoatFactor"), 0.0), number(d, field(d, coat, "clearcoatRoughnessFactor"), 0.0)) }
   if yes(d, field(d, m, "doubleSided")) { both_sides(w, p) }
   # its pictures
   let parts = [field(d, real, "baseColorTexture"), field(d, m, "normalTexture"), field(d, real, "metallicRoughnessTexture"), field(d, m, "emissiveTexture"), field(d, m, "occlusionTexture")]

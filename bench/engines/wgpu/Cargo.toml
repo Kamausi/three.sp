@@ -1,0 +1,17 @@
+[package]
+name = "wgpubench"
+version = "0.1.0"
+edition = "2021"
+
+# "noop": wgpu's backend that takes everything and does nothing, so only the program's work and wgpu's own counts
+[dependencies]
+bytemuck = { version = "1.25", features = ["derive"] }
+glam = { version = "0.33", features = ["bytemuck"] }
+pollster = "1"
+wgpu = { version = "30", features = ["noop"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

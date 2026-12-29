@@ -50,6 +50,8 @@ To be fair:
 - Every program gives back a scene's memory when it's done with it, inside the timed part. As WebAssembly three.sp does that with `free()`, C with its own.
 - The answers are the same to 0.2 percent (C works with 32 bits); with see-through things to 5 percent, because those at the same depth may be sorted either way.
 
+How three.sp compares with other 3D engines is in [engines/](engines/README.md).
+
 ## Before any of that work
 
 three.sp as it was on 26 December 2026, behind everywhere:

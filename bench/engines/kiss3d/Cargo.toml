@@ -1,0 +1,18 @@
+[package]
+name = "kissbench"
+version = "0.1.0"
+edition = "2021"
+resolver = "3"            # (takes versions that go with the Rust that is there)
+rust-version = "1.97.0"
+
+# Kiss3d draws with wgpu, whose "noop" backend takes everything and does nothing: no graphics driver, so only their own work counts
+[dependencies]
+kiss3d = "0.47"
+pollster = "1"
+wgpu = { version = "30", features = ["noop"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

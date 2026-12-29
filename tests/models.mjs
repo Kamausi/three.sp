@@ -24,6 +24,7 @@ fn begin() -> three.World { three.world() }
 fn add(w: three.World, file: bytes) -> int { let id = three.model(w, file); three.prepare(w); id }
 fn called(w: three.World, m: int, name: str) -> int { if three.has_part(w, m, name) { three.part(w, m, name) } else { -1 } }
 fn frame(w: three.World, i: int) -> [float] { three.matrix_of(w, i) }
+fn round_it(w: three.World, file: bytes) { three.panorama(w, file, 1.0) }
 `;
 const { fns, skipped } = await S.open(src, { modules: { three: fs.readFileSync(path.join(root, 'three.sp'), 'utf8') } }); if (skipped && skipped.length) { console.log(skipped); process.exit(1); }
 
@@ -98,6 +99,21 @@ for (const [what, nodes, more, want] of [
   ok('how they are read', list(w.pictures) !== JSON.stringify([0, 0, 0, 2, 0, 0, 1, 2 + 1 + 4 + 32 + 64, 0, 0, 0, 3, 0, 0, 1, 2]) ? list(w.pictures) : ''); const p = Array.from(w.paints.read()), m = Array.from(w.maps.read());
   ok('where they go', near([p[11], ...m.slice(0, 12)], [0, 1, 0.5, -0.5, 2, 0, 2, 0.25, 0.2, 0, 0, 0, 0])); ok('and how they lie', near([p[3 + 16], ...p.slice(27, 32), ...m.slice(12, 24)], [0.99999, 3, 3, 4, 1, 2, -1, 1, 1, -1, -1, -1, 1, 0, 5, 1, 0, 0])); ok('no file, no picture', p[32 + 11] !== -1 || m.length > 24 ? `${p[43]}` : ''); w.free();
 }
+// ---- .hdr files: the dots that three.js's HDRLoader reads ----
+const HDR = new (await import(pathToFileURL(path.join(dir, 'examples/jsm/loaders/HDRLoader.js')))).HDRLoader().setDataType(T.FloatType), any = (n) => Math.floor(Math.random() * n);
+function hdr(w, h, packed, head = '#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n') {      // dots by chance, in runs of any length
+  const rows = [Buffer.from(`${head}-Y ${h} +X ${w}\n`)];
+  for (let y = 0; y < h; y++) {
+    if (!packed) { rows.push(Buffer.from(Array.from({ length: 4 * w }, (_, i) => (i % 4 === 3 ? 100 + any(50) : y || i > 3 ? any(256) : 7)))); continue; }
+    const out = [2, 2, w >> 8, w & 255]; for (let k = 0; k < 4; k++) for (let x = 0; x < w;) { const same = any(2), n = Math.min(w - x, 1 + any(same ? 127 : 128)), c = () => (k === 3 ? 100 + any(50) : any(256)); x += n; if (same) out.push(128 + n, c()); else { out.push(n); for (let j = 0; j < n; j++) out.push(c()); } } rows.push(Buffer.from(out));
+  }
+  return Buffer.concat(rows);
+}
+for (const [w, h, packed, head] of [[8, 4, true], [300, 7, true], [1024, 3, true], [2, 1, false], [7, 5, false], [64, 32, false], [40, 20, true, '#?RGBE\n# -Y is a sign, too\nEXPOSURE=2\nFORMAT=32-bit_rle_rgbe\nVIEW= -vtv -vh 90\n\n']]) {
+  const file = hdr(w, h, packed, head), want = HDR.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)), world = fns.begin(); fns.round_it(world, new Uint8Array(file)); const at = Array.from(world.pictures.read(), Number), dots = world.scans.at(0).read(), got = [], theirs = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = 4 * ((h - 1 - y) * w + x), k = 2 ** (dots[o + 3] - 128) / 255; got.push(dots[o] * k, dots[o + 1] * k, dots[o + 2] * k); const q = 4 * (y * w + x); theirs.push(...want.data.slice(q, q + 3)); }
+  ok(`${w} x ${h} .hdr${packed ? ', packed' : ''}`, String(at) !== `${w},${h},0,128` ? String(at) : near(got, theirs, 1e-6)); world.free();
+}
 // ---- files that are no good ----
 const slow = (await S.load(src, { wasm: false, modules: { three: fs.readFileSync(path.join(root, 'three.sp'), 'utf8') } })).fns, why = (file) => { try { slow.add(slow.begin(), new Uint8Array(file)); return 'nothing'; } catch (e) { return e.message; } };      // (only JavaScript says what's wrong)
 for (const [what, file, say] of [['no model', Buffer.from('this is a text'), 'is_model'], ['nothing', Buffer.alloc(0), 'is_model'], ['a packed one', small([{ mesh: 0 }], { extensionsRequired: ['KHR_draco_mesh_compression'] }), 'is_packed']]) { const said = why(file); ok(what, !said.includes(say) ? `it says ${said}` : ''); }
@@ -109,5 +125,12 @@ for (const [what, file, say] of [['no model', Buffer.from('this is a text'), 'is
     const w = fns.begin(); try { fns.add(w, new Uint8Array(f)); w.free(); } catch { const said = why(f); if (!/requires (?:is_model|!is_packed)/.test(said)) { bad++; if (bad < 4) { console.log(`a broken file: ${said}`); fs.writeFileSync(path.join(process.env.TMPDIR || '/tmp', `three-broken-${bad}.glb`), f); } } }
   }
   ok('broken files', bad ? `${bad} of ${rounds} stop the program` : '');
+  const no = (file) => { try { slow.round_it(slow.begin(), new Uint8Array(file)); return 'nothing'; } catch (e) { return e.message; } }, fine = [hdr(200, 6, true), hdr(20, 10, false)]; bad = 0;
+  for (const [what, file, say] of [['nothing at all', Buffer.alloc(0), 'len(file) > 0'], ['an .hdr file that ends too soon', fine[1].subarray(0, 200), 'hdr_in(file).wide > 0'], ['one that says nothing', Buffer.from('#?RADIANCE\n\n'), 'hdr_in'], ['one with its rows from the bottom up', Buffer.from(fine[1].toString('latin1').replace('-Y', '+Y'), 'latin1'), 'hdr_in']]) ok(what, !no(file).includes(say) ? `it says ${no(file)}` : '');
+  for (let r = 0; r < rounds; r++) {
+    let f = Buffer.from(fine[r % 2]); for (let k = 1 + of(6); k--;) f[of(3) ? of(60) : of(f.length)] = of(2) ? 48 + of(10) : of(256); if (!of(4)) f = f.subarray(0, of(f.length));
+    const w = fns.begin(); try { fns.round_it(w, new Uint8Array(f)); w.free(); } catch { const said = no(f); if (!/requires (?:len\(file\) > 0|!is_hdr)/.test(said)) { bad++; if (bad < 4) { console.log(`a broken .hdr file: ${said}`); fs.writeFileSync(path.join(process.env.TMPDIR || '/tmp', `three-broken-${bad}.hdr`), f); } } }
+  }
+  ok('broken .hdr files', bad ? `${bad} of ${rounds} stop the program` : '');
 }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

@@ -48,8 +48,28 @@
 | `new THREE.HemisphereLight(above, below, 1)` | `three.hemisphere(w, above, below, 1.0)` |
 | `scene.background`, `scene.fog` | `three.background`, `three.sky`, `three.fog` |
 | `renderer.toneMapping = THREE.ACESFilmicToneMapping` | `three.film(w, 1.0)` |
+| `new HDRLoader().load("harbour.hdr", ...)`, `scene.environment`, `scene.background` | `three.panorama(w, embed_bytes("harbour.hdr"), 1.0)`; `background` after it leaves only the light |
+| `new RoomEnvironment()`, `PMREMGenerator` | `three.studio(w, 1.0)` |
+| `scene.environmentRotation`, `scene.backgroundBlurriness` | `three.around(w, angle, 0.3)` |
+| `new THREE.MeshPhysicalMaterial({ clearcoat: 1 })` | `three.lacquer(w, paint, 1.0, 0.0)` |
+| `texture.anisotropy = 8` | not needed: pictures are always sharp at a slant |
 | `raycaster.intersectObject(scene, true)[0]` | `three.pick(w, x, y)`; it also finds things that are sheared (turned, in a group that's stretched one way), which three.js can miss |
 | `q.slerp(r, t)` | `three.between(q, r, t)` |
 
 Two things are different. A shape or a paint is made once and can't be thrown away, so make them in `start`, not in `frame`. And
 a thing can't be taken out of the world: hide it with `show`, and use it again for the next one.
+
+## What isn't there yet
+
+three.js has been growing since 2010. This is what it, or the examples that come with it, can do and three.sp can't, in the order in which it's planned:
+
+1. **Things that move by themselves**: animation clips from files, bones, shapes that turn into others.
+2. **Effects over the whole picture**: glow round bright places, darker corners, blur by distance, smoother edges, changed colours, outlines.
+3. **More light and shadow**: shadows from lamps and spotlights (now one sun throws them), more than 8 lights, light from areas, light worked out in advance.
+4. **More kinds of paint**: glass that bends light, velvet, soap bubbles, brushed metal, cartoon looks.
+5. **More to draw**: points, particles, thick and dashed lines, text, tubes and pressed-out shapes, curves, less detail far away.
+6. **More files**: OBJ, STL, PLY, FBX, models packed with Draco or meshopt, packed pictures (KTX2), colours in the corners of a model, films as pictures.
+7. **More ways to move the camera**: walking, flying, maps, dragging things about.
+8. **Mirrors, water, a sky worked out from the sun's place, clouds of splats.**
+9. **Your own shaders**, WebGPU, VR, sound, several views at once, saving a scene as a file, throwing things away.
+10. **Physics**: three.js leaves that to other libraries, and so does three.sp so far.

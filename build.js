@@ -33,11 +33,17 @@ async function rehearse(src, { name = 'scene.sp', S = compiler(), modules = {}, 
   const { fns } = await S.load(whole(src, name), { wasm: false, modules: { three: read('three.sp'), ...modules }, readFile, out: () => {} });
   try { const s = fns.start(); for (const t of [0, 1 / 60, 2 / 60]) fns.three_frame_(s, t, 1 / 60, [0, 0, 0, 0, 0, 0, 0, 1280, 720]); } catch (e) { throw new Error(`${name}: ${clear(e.message)}`); }
 }
-// The page's own code without its notes and indentation, and without what this scene doesn't use: in host.js, a line that begins with MORE (as in the shader) is for paints with more pictures than one,
-// and a line that ends in //@photos for pictures from files.
+// The page's own code without its notes and indentation, and without what this scene doesn't use. In host.js, a line that ends in //@photos is only for pictures from files, one that ends in //@round,
+// or lies between `//@round from here` and `//@round to here`, only for a panorama or the studio; and so is, in a shader, one that begins with ROUND. MORE: only for paints with more pictures
+// than one. COAT: only for lacquer.
 function hostFor(fns) {
-  const has = (...names) => !fns || names.some((n) => fns.includes(n)), more = has('map_at', 'three.map_at'), photos = has('picture_in', 'photo', 'three.picture_in', 'three.photo');
-  return read('host.js').split('\n').map((l) => l.trim()).filter((l) => l && (!l.startsWith('//') || l.startsWith('// @license')) && (more || !l.startsWith('MORE ')) && (photos || !l.endsWith('//@photos'))).map((l) => l.replace(/ {2,}\/\/(?: |@).*$/, '')).join('\n');
+  const has = (...names) => !fns || names.some((n) => fns.includes(n) || fns.includes('three.' + n)), round = has('panorama', 'studio');
+  const kept = { photos: has('picture_in', 'photo', 'panorama'), round, ROUND: round, MORE: has('map_at'), COAT: has('lacquer') }; let out = false;
+  return read('host.js').split('\n').map((l) => l.trim()).filter((l) => {
+    const part = /^\/\/@(\w+) (from|to) here$/.exec(l); if (part) { out = part[2] === 'from' && !kept[part[1]]; return false; }
+    if (out || !l || (l.startsWith('//') && !l.startsWith('// @license'))) return false; const end = /\/\/@(\w+)$/.exec(l), tags = /^(?:(?:MORE|ROUND|COAT) )+/.exec(l);
+    return !(end && !kept[end[1]]) && !(tags && tags[0].trim().split(' ').some((t) => !kept[t]));
+  }).map((l) => l.replace(/ {2,}\/\/(?: |@).*$/, '')).join('\n');
 }
 function build(src, { name = 'scene.sp', title = 'three.sp', S = compiler(), modules = {}, readFile } = {}) {
   const all = { three: read('three.sp'), ...modules }, code = whole(src, name), w = S.webModule(code, { modules: all, name, readFile });
