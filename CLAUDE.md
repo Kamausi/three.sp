@@ -87,3 +87,12 @@ The goal: three.spr can do whatever three.js can, and quicker. `docs/from-three.
 2. Smaller pages: most of one is the program itself (450 functions in WebAssembly for the README's scene).
 3. Memory that's written in full right away doesn't have to be cleared first: a third of what making a knot takes natively. That's a job for the compiler.
 4. Physics, in a module of its own, after the example of Rapier, Jolt and cannon-es: boxes, balls and capsules first.
+5. A camera that glides to where it's sent, one call that fits a thing into view, and moving sideways with two fingers.
+
+### Where to look for ideas
+
+All of these are open source (MIT). Whoever takes code from one, not only an idea, has to add its notice to the repository.
+
+- **[RaySynapse](https://github.com/georgevibing/raysynapse)**, a renderer for games in C++ (Windows and WebGPU; three.spr runs on WebGL 2 too, so its compute passes don't fit). It says what it does and why in `docs/engineering/how-it-works.md`. Good for step 1 of the list: a character is driven by a few numbers (`docs/animation-graph.md`): standing, walking and running blend by speed and keep their feet in step, layers for parts of the body, marks for footsteps, two-bone legs that reach a point, a head that looks at something. For step 5: models that are simpler far away, the error measured in pixels (`docs/lod.md`), and rain and snow worked out from the time alone, so nothing has to be kept from picture to picture (`docs/rain-and-snow.md`). Its physics is Jolt, its paths are Recast's.
+- **[camera-controls](https://github.com/yomotsu/camera-controls)**: point 5 above. **[optimize-three](https://github.com/maxliebscher/optimize-three)**: where `pacer` comes from.
+- **Not Clay Engine**: its licence forbids using what one learns from it for something that competes with it. Don't install it, and take nothing from it.
