@@ -36,17 +36,17 @@ Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a br
 
 **The same picture.** Six scenes (sun, lamp, spotlight, fog, film look, flat view) drawn by both are 0.03 to 0.06 out of 255 apart on average. All shapes have the same corners in the same order, and matrices, views and taps give the same numbers ([tests](tests)).
 
-**Four to eighteen times faster, and not slower than three.js grouped by hand.** Things that share a shape and a paint are drawn in one go by themselves. In three.js you have to do that yourself, with `InstancedMesh`. The page's own time for one frame in which every cube turns:
+**Five to eighteen times faster, and from 10,000 things on faster than three.js grouped by hand, too.** Things that share a shape and a paint are drawn in one go by themselves. In three.js you have to do that yourself, with `InstancedMesh`. The page's own time for one frame in which every cube turns:
 
 | Cubes | three.sp | three.js | three.js, grouped by hand |
 |---|---|---|---|
-| 1,000 | 0.3 ms | 1.2 ms | 0.3 ms |
-| 10,000 | 1.0 ms | 10.4 ms | 1.5 ms |
-| 50,000 | 3.3 ms | 58.8 ms | 6.3 ms |
+| 1,000 | 0.2 ms | 1.0 ms | 0.2 ms |
+| 10,000 | 0.8 ms | 7.8 ms | 1.2 ms |
+| 50,000 | 2.7 ms | 50.8 ms | 4.9 ms |
 
-What the graphics card does after that isn't in these times: they were taken on a machine without one. three.sp also leaves out what's outside the view, which the hand-grouped one doesn't. Try it: `node tests/speed.js`.
+What the graphics card does after that isn't in these times: they were taken on a machine without one. If only the camera moves, or only some things do, three.sp sends the graphics card only what's different. Try it: `node tests/speed.js`.
 
-**Smaller.** The scene above is one file of 183 KB, or 60 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
+**Smaller.** The scene above is one file of 235 KB, or 75 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
 
 **It does less.** three.js can do far more. This isn't there yet:
 
@@ -65,18 +65,16 @@ A browser without WebGL 2 shows a message instead of the scene.
 
 | 50,000 things | three.sp | C | three.sp as WebAssembly | C as WebAssembly |
 |---|---:|---:|---:|---:|
-| every thing turns | **1.07** | 1.39 | **1.69** | 2.87 |
-| every thing moves, four shapes | **1.08** | **1.08** | **1.17** | 1.54 |
-| groups of 49 turn | **0.77** | 0.87 | **0.92** | 1.49 |
-| only the camera moves | **0.35** | 0.57 | **0.36** | 0.80 |
-| see-through, sorted by depth | **0.92** | 1.19 | **1.63** | 1.70 |
-| a new scene | **1.87** | 3.89 | 2.62 | **2.09** |
-| a knot and a ball, 80,000 corners | 2.13 | **1.47** | **1.50** | 2.52 |
-| 100 rays, 1,000 knots | **0.34** | 3.50 | **0.55** | 6.41 |
+| every thing turns | **0.78** | 1.25 | **1.37** | 2.35 |
+| every thing moves, four shapes | **0.49** | 1.05 | **0.72** | 1.50 |
+| groups of 49 turn | **0.62** | 0.86 | **0.87** | 1.22 |
+| only the camera moves | **0.04** | 0.53 | **0.09** | 0.73 |
+| see-through, sorted by depth | **0.62** | 0.91 | **0.98** | 1.35 |
+| a new scene | **1.00** | 3.31 | **1.58** | 1.84 |
+| a knot and a ball, 80,000 corners | **0.64** | 1.35 | **0.74** | 2.04 |
+| 100 rays, 1,000 knots | **0.03** | 3.35 | **0.14** | 5.83 |
 
-Not ahead yet: natively, things that move are level with C, and making a knot and a ball anew takes longer. As WebAssembly, a whole new scene does.
-
-That's only partly the language. three.sp keeps every x in one list, every y in another and so on, so Sprout works on eight things at once (two in WebAssembly), sines and what's in view included. The C programs keep a thing's x, y and z side by side, as is usual. And some of it is the method: a tap asks a ball round every 32 triangles before the triangles. C written by hand with vector instructions is quicker still: it needs 0.5 to 0.7 ms for the first kind. [All languages, and how it's measured](bench/README.md).
+three.sp is ahead in all of them, and of C++, Objective-C and C# too. Partly that's the language: every x lies in one list, every y in another, and Sprout works on eight things at once natively and on two in a browser, sines included. The C programs keep a thing's x, y and z side by side, as is usual. Partly it's the method: what didn't change stays on the graphics card, and boxes around many things are asked before the things themselves. C could do that too. C laid out like three.sp and written by hand with vector instructions is still quicker at the first kind: 0.5 to 0.7 ms. [All languages, and how it's measured](bench/README.md).
 
 ## What there is
 
@@ -118,6 +116,7 @@ They need Playwright and three.js 0.188 (`npm install playwright three@0.188`, o
 
 ```
 node tests/numbers.mjs       # shapes, matrices, views and taps against three.js
+node tests/rays.mjs          # what's under the finger: 38,000 rays against three.js
 node tests/pixels.js         # the same scenes, dot by dot against three.js
 node tests/page.js           # dragging, tapping, keys, shadows, glass, a lost graphics card
 node tests/everywhere.js     # the same answers natively and as JavaScript (needs clang)

@@ -95,15 +95,24 @@ fn pick_frame(w: three.World) -> float {
   found
 }
 
-# everything the graphics card would get, in the order it would get it
+# everything the graphics card would get, in the order it would get it: written anew, because rows of what's just gone out of view may still be there otherwise. (A thing
+# that isn't turned has only its place there, the last three of four numbers; the rest of its row is the same for all of those)
 fn drawn(w: three.World) -> float {
+  try { w.flags[3] = 1 } else { }
+  three.prepare(w)
   var s = 0.0
-  for r in 0..len(w.runs) / 7 {
-    let from = w.runs[7 * r + 4] or 0
-    let many = w.runs[7 * r + 5] or 0
+  for r in 0..len(w.runs) / 8 {
+    let from = w.runs[8 * r + 4] or 0
+    let many = w.runs[8 * r + 5] or 0
+    let steps = w.runs[8 * r + 7] or 0
     for j in 0..many {
       var t = 0.0
-      for k in 0..16 { t += (try { read_f32(w.drawn[0], 64 * (from + j) + 4 * k) } else { 0.0 }) * float(k + 1) }
+      for k in 0..16 {
+        let x = if steps == 4 { read_f32(w.drawn[0], 16 * from + 64 * j + 4 * k) or 0.0 }
+          else if k >= 8 && k < 12 { read_f32(w.drawn[0], 16 * (from + j) + 4 * (k - 8)) or 0.0 }
+          else { read_f32(w.bare, 4 * k) or 0.0 }
+        t += x * float(k + 1)
+      }
       s += t * float(1 + j % 7)
     }
   }

@@ -113,14 +113,15 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
     return out;
   };
 
-  let main, back, shape, corners, sides, things, quads, shadowMap, shadowView, pictures, sent, room, grown;
+  let main, back, shape, corners, sides, things, quads, shadowMap, shadowView, pictures, sent, room, grown, seen, own, last, calls, shaded;
   // everything the graphics card holds: made at the start, and again if it was lost
   const setUp = () => {
-    main = program(VERT, FRAG); back = program(...BACK); pictures = []; sent = 0; room = [0, 0]; grown = 0;
+    main = program(VERT, FRAG); back = program(...BACK); pictures = []; sent = 0; room = [0, 0]; grown = 0; own = true; last = []; shaded = -1;
     shape = gl.createVertexArray(); quads = gl.createVertexArray(); corners = gl.createBuffer(); sides = gl.createBuffer(); things = gl.createBuffer();
     gl.bindVertexArray(shape); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sides);
     [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([i, n, at]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, at); });
     for (let i = 3; i < 8; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
+    gl.vertexAttrib3f(3, 1, 0, 0); gl.vertexAttrib3f(4, 0, 1, 0); gl.vertexAttrib3f(5, 0, 0, 1); gl.vertexAttrib4f(7, 1, 1, 1, 0);      // a thing that only has a place is as its shape is
     shadowMap = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowMap); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
     for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 16, 16, 0, gl.RG, gl.FLOAT, thrownBack());
@@ -154,30 +155,37 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
   };
 
   const common = (u, look, camera) => {
-    gl.uniformMatrix4fv(u.view, false, narrow(world.view.view())); gl.uniformMatrix4fv(u.proj, false, narrow(world.proj.view())); gl.uniform1i(u.flatView, camera[12] > 0);
+    gl.uniformMatrix4fv(u.view, false, narrow(last[5])); gl.uniformMatrix4fv(u.proj, false, narrow(last[6])); gl.uniform1i(u.flatView, camera[12] > 0);
     for (const [name, i] of [['skyTop', 10], ['skyEdge', 13], ['skyGround', 16], ['fogColor', 3]]) gl.uniform3f(u[name] || null, look[i], look[i + 1], look[i + 2]);
     gl.uniform1f(u.bright || null, look[8]); gl.uniform1i(u.film || null, look[9] > 0);
   };
   const shownAs = (x) => { x = Math.min(1, Math.max(0, x)); return x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055; };
 
+  // Only what's different from the last frame goes to the graphics card. If nothing is, the picture stays as it is.
+  const send = (runs, flags) => {
+    const drawn = world.drawn.at(0).view(), whole = grown !== drawn.length || flags[5] > 0 || flags[4] > seen + 1; if (!whole && flags[4] === seen) return false;
+    gl.bindBuffer(gl.ARRAY_BUFFER, things); seen = flags[4]; const part = (from, to) => gl.bufferSubData(gl.ARRAY_BUFFER, from, drawn, from, Math.min(to, drawn.length) - from);
+    if (!whole) { const l = Array.from(world.sends.view(), Number); for (let i = 0; i < l.length; i += 2) part(l[i], l[i + 1]); return true; }
+    gl.bufferData(gl.ARRAY_BUFFER, grown = drawn.length, gl.DYNAMIC_DRAW);      // (a new one: the graphics card may still be busy with the last)
+    for (let i = 0; i < runs.length;) {      // each kind of thing has room for all of its things, so where some have no row there's a gap: only small ones go along
+      const end = (k) => runs[k + 4] + runs[k + 5] * runs[k + 7], from = runs[i + 4]; let to = end(i); for (i += 8; i < runs.length && runs[i + 4] <= to + 256; i += 8) to = end(i);
+      part(from * 16, to * 16);
+    }
+    return true;
+  };
   const draw = () => {
     if (gl.isContextLost()) return 0;
-    upload();
     // copies, because a list's numbers are only there until the next call into the program
-    const runs = Array.from(world.runs.view(), Number), paints = Array.from(world.paints.view()), look = Array.from(world.look.view()), camera = Array.from(world.camera.view());
-    const lamps = Array.from(world.lights.view()).slice(0, LIGHTS * 16), drawn = world.drawn.at(0).view();
+    const runs = Array.from(world.runs.view(), Number), flags = Array.from(world.flags.view(), Number), [paints, look, camera, lamps, view, proj, shade] = [world.paints, world.look, world.camera, world.lights, world.view, world.proj, world.shade].map((l) => l.view().slice());
+    const all = [runs, paints, look, camera, lamps, view, proj, shade, [canvas.width, canvas.height, world.verts.length, world.pictures.length]], other = send(runs, flags);
+    if (!other && last.length && all.every((l, k) => l.length === last[k].length && l.every((x, i) => x === last[k][i]))) return calls;
+    last = all; upload();
     const u = main.u; gl.useProgram(main.p); gl.bindVertexArray(shape); gl.bindBuffer(gl.ARRAY_BUFFER, things);
-    if (grown < drawn.length) grown = drawn.length;
-    gl.bufferData(gl.ARRAY_BUFFER, grown, gl.DYNAMIC_DRAW);      // (a new one every time: the graphics card may still be busy with the last)
-    for (let i = 0; i < runs.length;) {      // each kind of thing has room for all of its things, so where some aren't in view there's a gap: only small ones go along
-      const from = runs[i + 4]; let to = from + runs[i + 5]; for (i += 7; i < runs.length && runs[i + 4] <= to + 64; i += 7) to = runs[i + 4] + runs[i + 5];
-      gl.bufferSubData(gl.ARRAY_BUFFER, from * 64, drawn, from * 64, (to - from) * 64);
-    }
     common(u, look, camera);
-    gl.uniformMatrix4fv(u.shade, false, narrow(world.shade.view())); gl.uniform3f(u.eye, camera[0], camera[1], camera[2]);
-    const V = world.view.view(); gl.uniform3f(u.ahead, -V[2], -V[6], -V[10]);
+    gl.uniformMatrix4fv(u.shade, false, narrow(shade)); gl.uniform3f(u.eye, camera[0], camera[1], camera[2]);
+    gl.uniform3f(u.ahead, -view[2], -view[6], -view[10]);
     gl.uniform2f(u.fogRange, look[6], look[7]); gl.uniform1i(u.hasSky, look[19] > 0); gl.uniform1f(u.shadowDot, 2 * look[20] / SHADOW);
-    gl.uniform1i(u.lights, lamps.length / 16); if (lamps.length) gl.uniform4fv(u.lamp, lamps); gl.uniform1i(u.picture, 0); gl.uniform1i(u.shadow, 1); gl.uniform1i(u.thrown, 2);
+    const lit = narrow(lamps.subarray(0, LIGHTS * 16)); gl.uniform1i(u.lights, lit.length / 16); if (lit.length) gl.uniform4fv(u.lamp, lit); gl.uniform1i(u.picture, 0); gl.uniform1i(u.shadow, 1); gl.uniform1i(u.thrown, 2);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -195,18 +203,19 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
       when = k;
     };
     const skyBehind = () => { gl.useProgram(back.p); gl.bindVertexArray(quads); common(back.u, look, camera); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS); gl.useProgram(main.p); gl.bindVertexArray(shape); };
-    let calls = 0;
-    for (let i = 0; i < runs.length; i += 7) {
-      const [first, count, lines, paint, from, many, k] = runs.slice(i, i + 7), p = paint * 16;
-      if (k !== when) start(k);
+    calls = 0; const old = shaded === flags[7]; if (look[20] > 0 && !old) { start(0); shaded = flags[7]; }      // (the shadows are as they were, unless the sun sees something new)
+    for (let i = 0; i < runs.length; i += 8) {
+      const [first, count, lines, paint, from, many, k, steps] = runs.slice(i, i + 8), p = paint * 16;
+      if (k === 0 && old) continue; if (k !== when) start(k);
       if (k > 0) {
         gl.uniform4f(u.base, paints[p], paints[p + 1], paints[p + 2], paints[p + 3]); gl.uniform1f(u.rough, paints[p + 4]); gl.uniform1f(u.metal, paints[p + 5]); gl.uniform1f(u.sort, paints[p + 7]);
         gl.uniform4f(u.glow, paints[p + 8], paints[p + 9], paints[p + 10], 0); gl.uniform1i(u.lines, lines); const x = paints[p + 11];
         gl.uniform1i(u.hasPicture, x >= 0); gl.bindTexture(gl.TEXTURE_2D, x >= 0 ? pictures[x] : null); gl.uniform2f(u.again, paints[p + 12], paints[p + 13]);
         if (paints[p + 6] > 0) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
       }
-      for (let j = 0; j < 4; j++) gl.vertexAttribPointer(3 + j, 3, gl.FLOAT, false, 64, from * 64 + j * 12);
-      gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 64, from * 64 + 48);
+      if (own !== (steps === 4)) { own = !own; for (const j of [3, 4, 5, 7]) if (own) gl.enableVertexAttribArray(j); else gl.disableVertexAttribArray(j); }
+      if (own) { for (let j = 0; j < 4; j++) gl.vertexAttribPointer(3 + j, 3, gl.FLOAT, false, 64, from * 16 + j * 12); gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 64, from * 16 + 48); }
+      else gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 16, from * 16 + 4);
       gl.drawElementsInstanced(lines ? gl.LINES : gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4, many); calls++;
     }
     if (when < 1) start(1);
@@ -232,7 +241,7 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
   addEventListener('keydown', key(1)); addEventListener('keyup', key(0)); addEventListener('blur', () => { for (let i = 0; i < 256; i++) fns.three_key_(state, i, 0); });
 
   // ---- the frames ----
-  let last = 0, time = 0, stopped = false;
+  let before = 0, time = 0, stopped = false;
   const stats = { frames: 0, think: 0, draw: 0, calls: 0 };
   const step = (dt) => {
     const box = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2), w = Math.max(1, Math.round(box.width * k)), h = Math.max(1, Math.round(box.height * k));
@@ -242,7 +251,7 @@ in vec3 way; out vec4 result; void main() { result = vec4(shown(sky(normalize(wa
     mouse.dx = mouse.dy = mouse.wheel = mouse.tap = 0; const t1 = performance.now();
     stats.calls = draw(); stats.frames++; stats.think += t1 - t0; stats.draw += performance.now() - t1;
   };
-  const loop = (now) => { if (stopped) return; try { step(last ? Math.min(0.1, (now - last) / 1000) : 0); } catch (e) { stopped = true; complain(String(e && e.message || e)); throw e; } last = now; requestAnimationFrame(loop); };
+  const loop = (now) => { if (stopped) return; try { step(before ? Math.min(0.1, (now - before) / 1000) : 0); } catch (e) { stopped = true; complain(String(e && e.message || e)); throw e; } before = now; requestAnimationFrame(loop); };
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', setUp);
   return { start() { requestAnimationFrame(loop); }, step, stop() { stopped = true; }, stats, gl, world, state };
 }
