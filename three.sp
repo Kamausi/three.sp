@@ -108,6 +108,8 @@ struct World {
   # how many numbers, 0 triangles or 1 lines, and the number of its first corner; a ball round it (its middle, and how large); and what a ray needs, see `sides_of`
   verts: [bytes], tris: [bytes], shapes: [int], balls: [float], faces: [[float]], nets: [int],
   paints: [float], pictures: [int], pixels: [int],
+  # files with pictures, as they are; what else there is about paints, see `maps_of`; and which things have a name of their own, and which name
+  scans: [bytes], maps: [float], named: [int], names: [str],
   kinds: [int], many: [int], far: [float],      # which shape and paint each kind of thing has, how many things there are of it, and how far from their places their corners can be
   first: [int], next: [int],             # the last kind made with each paint, and for each kind the one made before it with the same paint (or -1)
   lights: [float],
@@ -136,7 +138,7 @@ fn world() -> World {
     kind: [], px: [], py: [], pz: [], reach: [], rows: [], places: [], bare: bare, moved: [], bent: [], turns: [], stale: [],
     tx: [], ty: [], tz: [], tw: [], sx: [], sy: [], sz: [], hidden: [], parent: [],
     holders: [], hold: [], stirred: [0], up: [], wx: [], wy: [], wz: [], wr: [], parts: [],
-    verts: [], tris: [], shapes: [], balls: [], faces: [], nets: [], paints: [], pictures: [], pixels: [], kinds: [], many: [], far: [], first: [], next: [], lights: [],
+    verts: [], tris: [], shapes: [], balls: [], faces: [], nets: [], paints: [], pictures: [], pixels: [], scans: [], maps: [], named: [], names: [], kinds: [], many: [], far: [], first: [], next: [], lights: [],
     # eye, what it looks at, which way is up, angle of view, near, far, height of a flat view (0: a view with depth), width / height, how much that has to be at least
     camera: [0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 50.0, 0.1, 1000.0, 0.0, 1.0, 0.0],
     view: array(16, 0.0), proj: array(16, 0.0), shade: array(16, 0.0), planes: array(24, 0.0),
@@ -408,15 +410,53 @@ fn glow(w: World, p: int, color: int, strength: float) requires is_paint(w, p) {
   put_at(w.paints, 16 * p + 8, c.x); put_at(w.paints, 16 * p + 9, c.y); put_at(w.paints, 16 * p + 10, c.z)
 }
 # A picture on a paint, this often across and up.
-fn wrap(w: World, p: int, picture: int, across: float, up: float) requires is_paint(w, p) && picture >= 0 && picture < len(w.pictures) / 3 {
+fn wrap(w: World, p: int, picture: int, across: float, up: float) requires is_paint(w, p) && is_picture(w, picture) {
   put_at(w.paints, 16 * p + 11, float(picture)); put_at(w.paints, 16 * p + 12, across); put_at(w.paints, 16 * p + 13, up)
+}
+# Moves all pictures on a paint, by parts of a picture, and turns them.
+fn slide(w: World, p: int, across: float, up: float, angle: float) requires is_paint(w, p) {
+  put_at(w.paints, 16 * p + 14, across); put_at(w.paints, 16 * p + 15, up)
+  if angle != 0.0 || len(w.maps) >= 12 * p + 12 { map_at(w, p, 8, angle) }
 }
 # A picture made of colours, 0xRRGGBB each, from the bottom row up.
 fn picture(w: World, width: int, height: int, colors: [int]) -> int requires width > 0 && height > 0 && len(colors) == width * height {
-  push(w.pictures, width); push(w.pictures, height); push(w.pictures, len(w.pixels))
+  let i = picture_of(w, width, height, len(w.pixels), 0)
   for c in colors { push(w.pixels, c) }
-  len(w.pictures) / 3 - 1
+  i
 }
+# A picture from a file: PNG, JPEG, WebP, or whatever else a browser can show. `embed_bytes("wood.jpg")` puts a file into the program.
+fn photo(w: World, file: bytes) -> int requires len(file) > 0 { push(w.scans, file); picture_of(w, 0, 0, len(w.scans) - 1, 0) }
+fn is_picture(w: World, i: int) -> bool <pure> { i >= 0 && i < len(w.pictures) / 4 }
+# Four numbers for each picture. How wide and how high it is, and its first dot in `pixels`; or 0, 0, and which of `scans` it is. Then how to read it: 1 if its colours stand for plain
+# numbers, 2 if the row at the top comes first; 4 if it ends at its sides (or else it begins again), 8 if every other one is a mirror image; 16 and 32, the same for its top and bottom;
+# 64 if its dots stay dots from close up.
+fn picture_of(w: World, wide: int, high: int, from: int, how: int) -> int {
+  for i in 0..len(w.pictures) / 4 { if (w.pictures[4 * i] or 0) == wide && (w.pictures[4 * i + 1] or 0) == high && (w.pictures[4 * i + 2] or 0) == from && (w.pictures[4 * i + 3] or 0) == how { return i } }
+  push(w.pictures, wide); push(w.pictures, high); push(w.pictures, from); push(w.pictures, how)
+  len(w.pictures) / 4 - 1
+}
+# The same picture as plain numbers.
+fn numbers_of(w: World, i: int) -> int { picture_of(w, w.pictures[4 * i] or 0, w.pictures[4 * i + 1] or 0, w.pictures[4 * i + 2] or 0, (w.pictures[4 * i + 3] or 0) | 1) }
+
+# Twelve numbers for each paint, once one of them has more pictures than that with its colour (-1: it hasn't): which one says how it's bumpy, how strongly across and up; which one how rough
+# and how much like metal it is; where it glows; how dark its corners are, and how strongly; below which solidness there's nothing at all; how far its pictures are turned; 1.0: it
+# doesn't hide what's drawn after it, although that lies behind it.
+fn map_at(w: World, p: int, k: int, x: float) {
+  for i in len(w.maps) / 12..p + 1 { for y in [-1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0] { push(w.maps, y) } }
+  put_at(w.maps, 12 * p + k, x)
+}
+# Bumps, scratches, bricks: a picture that says for each dot which way the surface points there (three.js: normalMap).
+fn bumps(w: World, p: int, picture: int, strength: float) requires is_paint(w, p) && is_picture(w, picture) {
+  map_at(w, p, 0, float(numbers_of(w, picture))); map_at(w, p, 1, strength); map_at(w, p, 2, strength)
+}
+# The more green a dot has, the rougher it is there, and the more blue, the more it's metal: that much of what `rough` and `metal` say.
+fn rough_by(w: World, p: int, picture: int) requires is_paint(w, p) && is_picture(w, picture) { map_at(w, p, 3, float(numbers_of(w, picture))) }
+# Where it glows, and in which colours: that much of what `glow` says.
+fn glow_by(w: World, p: int, picture: int) requires is_paint(w, p) && is_picture(w, picture) { map_at(w, p, 4, float(picture)) }
+# How much light from all round comes to a place: the less red, the darker it is there. For nooks and corners.
+fn shade_by(w: World, p: int, picture: int, strength: float) requires is_paint(w, p) && is_picture(w, picture) { map_at(w, p, 5, float(numbers_of(w, picture))); map_at(w, p, 6, strength) }
+# Leaves, fences: where its picture is less solid than that, there's nothing.
+fn cut_out(w: World, p: int, below: float) requires is_paint(w, p) { map_at(w, p, 7, below) }
 # Two by two squares.
 fn checks(w: World, a: int, b: int) -> int { picture(w, 2, 2, [a, b, b, a]) }
 
@@ -816,8 +856,8 @@ fn body(w: World, points: [float], sides: [int], radius: float, detail: int) -> 
     let c = point(points, sides[3 * f + 2] or 0)
     for i in 0..cols { for j in 0..2 * (cols - i) - 1 {
       let k = j / 2
-      if j % 2 == 0 { flat_side(v, n, part(a, b, c, i, k + 1, cols), part(a, b, c, i + 1, k, cols), part(a, b, c, i, k, cols), radius, detail > 0) }
-      else { flat_side(v, n, part(a, b, c, i, k + 1, cols), part(a, b, c, i + 1, k + 1, cols), part(a, b, c, i + 1, k, cols), radius, detail > 0) }
+      if j % 2 == 0 { flat_side(v, n, grid_at(a, b, c, i, k + 1, cols), grid_at(a, b, c, i + 1, k, cols), grid_at(a, b, c, i, k, cols), radius, detail > 0) }
+      else { flat_side(v, n, grid_at(a, b, c, i, k + 1, cols), grid_at(a, b, c, i + 1, k + 1, cols), grid_at(a, b, c, i + 1, k, cols), radius, detail > 0) }
       tri(t, n / 3, first + n, first + n + 1, first + n + 2)
       n += 3
     } }
@@ -825,7 +865,7 @@ fn body(w: World, points: [float], sides: [int], radius: float, detail: int) -> 
   shape(w, v, t, 0)
 }
 fn point(points: [float], i: int) -> V3 { v3(at(points, 3 * i), at(points, 3 * i + 1), at(points, 3 * i + 2)) }
-fn part(a: V3, b: V3, c: V3, i: int, j: int, cols: int) -> V3 {
+fn grid_at(a: V3, b: V3, c: V3, i: int, j: int, cols: int) -> V3 {
   let t = float(i) / float(cols)
   if i == cols { mix(a, c, t) } else { mix(mix(a, c, t), mix(b, c, t), float(j) / float(cols - i)) }
 }
@@ -2087,4 +2127,371 @@ fn first_side(f: [float], b: int, o: V3, e: V3, way: float, near: float) -> Side
     }
   }
   Side { far: best, which: which }
+}
+
+# ---- models from files ----
+
+# JSON, read once into lists: for each value what it is (0 object, 1 list, 2 text, 3 number, 4 yes, 5 no, 6 nothing), where it stands in the text, and which value comes after it and
+# everything in it. An object holds a text, its value, a text, its value and so on.
+struct Json { text: bytes, sort: [int], from: [int], to: [int], next: [int] }
+
+fn blank(b: bytes, at: int) -> int { var i = at; while i < len(b) && (b[i] or 0) <= 32 { i += 1 }; i }
+fn json_value(d: Json, at: int) -> int <fails> {
+  let b = d.text
+  let i = blank(b, at)
+  let c = b[i]
+  let me = len(d.sort)
+  push(d.sort, 6); push(d.from, i); push(d.to, i); push(d.next, me)
+  var e = i + 1
+  if c == 123 || c == 91 {
+    let close = c + 2
+    d.sort[me] = if c == 123 { 0 } else { 1 }
+    e = blank(b, e)
+    if b[e] != close {
+      while true {
+        if c == 123 { e = json_value(d, e); e = blank(b, e); if b[e] != 58 { fail }; e += 1 }
+        e = blank(b, json_value(d, e))
+        if b[e] == close { break }
+        if b[e] != 44 { fail }
+        e += 1
+      }
+    }
+    e += 1
+  } else if c == 34 {
+    d.sort[me] = 2
+    while (b[e] or 34) != 34 { e += if b[e] == 92 { 2 } else { 1 } }
+    if e >= len(b) { fail }
+    e += 1
+  } else {
+    d.sort[me] = if c == 116 { 4 } else if c == 102 { 5 } else if c == 110 { 6 } else { 3 }
+    while !ends_value(b[e] or 0) { e += 1 }
+  }
+  d.to[me] = e
+  d.next[me] = len(d.sort)
+  e
+}
+fn ends_value(c: int) -> bool { c <= 32 || c == 44 || c == 93 || c == 125 }
+fn json_of(text: bytes) -> Json { let d = Json { text: text, sort: [], from: [], to: [], next: [] }; try { let end = json_value(d, 0) } else { }; d }
+# What stands under a name in an object, or -1.
+fn field(d: Json, i: int, name: str) -> int {
+  if i < 0 || (d.sort[i] or 1) != 0 { return -1 }
+  let want = bytes_of(name)
+  let end = d.next[i] or 0
+  var k = i + 1
+  while k < end {
+    if same_name(d, k, want) { return k + 1 }
+    k = d.next[k + 1] or end
+  }
+  -1
+}
+fn same_name(d: Json, k: int, want: bytes) -> bool {
+  let from = (d.from[k] or 0) + 1
+  if (d.to[k] or 0) - 1 - from != len(want) { return false }
+  for i in 0..len(want) { if (d.text[from + i] or 0) != (want[i] or 1) { return false } }
+  true
+}
+# Where everything in a list stands.
+fn items(d: Json, i: int) -> [int] {
+  let out: [int] = []
+  if i < 0 || (d.sort[i] or 0) != 1 { return out }
+  let end = d.next[i] or 0
+  var k = i + 1
+  while k < end { push(out, k); k = d.next[k] or end }
+  out
+}
+fn number(d: Json, i: int, if_none: float) -> float {
+  if i < 0 || (d.sort[i] or 0) != 3 { return if_none }
+  to_float(text(slice(d.text, d.from[i] or 0, d.to[i] or 0) or new_bytes(0))) or if_none
+}
+fn whole(d: Json, i: int, if_none: int) -> int { let x = number(d, i, float(if_none)); if abs(x) < 1.0e15 { floor(x) } else { if_none } }
+fn yes(d: Json, i: int) -> bool { i >= 0 && (d.sort[i] or 5) == 4 }
+fn word(d: Json, i: int) -> str { if i < 0 || (d.sort[i] or 0) != 2 { "" } else { plainly(text(slice(d.text, (d.from[i] or 0) + 1, (d.to[i] or 1) - 1) or new_bytes(0))) } }
+# Some signs are written in another way: \" and \\, and \u00e9 for é.
+fn plainly(s: str) -> str {
+  let parts = split(s, "\\")
+  var out = parts[0] or ""
+  var i = 1
+  while i < len(parts) {
+    let part = parts[i] or ""
+    let c = slice(part, 0, 1) or ""
+    if c == "" { out += "\\"; i += 1; out += parts[i] or "" }      # (two of them in a row stand for one)
+    else if c == "u" {
+      let a = hex_of(part)
+      let b = if a >= 0xd800 && a < 0xdc00 { hex_of(parts[i + 1] or "") } else { 0 }
+      if b >= 0xdc00 { i += 1; out += char(0x10000 + (a - 0xd800) * 1024 + b - 0xdc00) } else { out += char(a) }      # (signs beyond 65535 are written as two)
+      let rest = parts[i] or ""
+      out += slice(rest, 5, len(rest)) or ""
+    } else {
+      out += if c == "n" { "\n" } else if c == "t" { "\t" } else if c == "r" || c == "b" || c == "f" { "" } else { c }
+      out += slice(part, 1, len(part)) or ""
+    }
+    i += 1
+  }
+  out
+}
+fn hex_of(part: str) -> int {
+  let b = bytes_of(part)
+  var x = 0
+  for k in 1..5 { let c = b[k] or 48; x = 16 * x + (if c <= 57 { c - 48 } else { (c | 32) - 87 }) }
+  x
+}
+
+# A .glb file: its text part, its numbers, and where each of the things that the text lists stands in it.
+struct Glb { doc: Json, bin: bytes, views: [int], reads: [int], meshes: [int], nodes: [int], paints: [int], textures: [int], images: [int], samplers: [int], scans: [int] }
+fn is_model(file: bytes) -> bool <pure> { (read_i32(file, 0) or 0) == 0x46546c67 && (read_i32(file, 4) or 0) == 2 && (read_i32(file, 16) or 0) == 0x4e4f534a }
+fn is_packed(file: bytes) -> bool <pure> {
+  let s = text(slice(file, 20, 20 + (read_i32(file, 12) or 0)) or new_bytes(0))
+  let from = find(s, "\"extensionsRequired\"") or len(s)
+  let end = from + (find(slice(s, from, len(s)) or "", "]") or 0)
+  let needs = slice(s, from, end) or ""
+  for name in ["draco", "meshopt", "basisu"] { if (find(needs, name) or -1) >= 0 { return true } }
+  false
+}
+fn open_glb(file: bytes) -> Glb {
+  let long = read_i32(file, 12) or 0
+  let d = json_of(slice(file, 20, 20 + long) or new_bytes(0))
+  let at = 20 + long
+  let bin = if (read_i32(file, at + 4) or 0) == 0x004e4942 { slice(file, at + 8, at + 8 + (read_i32(file, at) or 0)) or new_bytes(0) } else { new_bytes(0) }
+  let images = items(d, field(d, 0, "images"))
+  Glb {
+    doc: d, bin: bin, views: items(d, field(d, 0, "bufferViews")), reads: items(d, field(d, 0, "accessors")), meshes: items(d, field(d, 0, "meshes")), nodes: items(d, field(d, 0, "nodes")),
+    paints: items(d, field(d, 0, "materials")), textures: items(d, field(d, 0, "textures")), images: images, samplers: items(d, field(d, 0, "samplers")), scans: array(len(images), -1)
+  }
+}
+
+# Numbers in a file: `many` rows of `wide` numbers each, a row every `step` bytes from `at` on. `sort` is how a number is written; `even`: a whole number stands for one between 0 (or -1) and 1.
+struct Row { at: int, step: int, many: int, wide: int, sort: int, even: bool }
+fn no_row() -> Row { Row { at: 0, step: 0, many: 0, wide: 0, sort: 0, even: false } }
+fn long_of(sort_: int) -> int { if sort_ == 5120 || sort_ == 5121 { 1 } else if sort_ == 5122 || sort_ == 5123 { 2 } else { 4 } }
+fn row_of(g: Glb, i: int) -> Row {
+  let a = g.reads[i] or -1
+  let v = g.views[whole(g.doc, field(g.doc, a, "bufferView"), -1)] or -1
+  if a < 0 || v < 0 { return no_row() }
+  let kind = word(g.doc, field(g.doc, a, "type"))
+  let wide = if kind == "SCALAR" { 1 } else if kind == "VEC2" { 2 } else if kind == "VEC3" { 3 } else if kind == "VEC4" { 4 } else { 16 }
+  let sort_ = whole(g.doc, field(g.doc, a, "componentType"), 5126)
+  let row = Row {
+    at: whole(g.doc, field(g.doc, v, "byteOffset"), 0) + whole(g.doc, field(g.doc, a, "byteOffset"), 0), step: whole(g.doc, field(g.doc, v, "byteStride"), wide * long_of(sort_)),
+    many: whole(g.doc, field(g.doc, a, "count"), 0), wide: wide, sort: sort_, even: yes(g.doc, field(g.doc, a, "normalized"))
+  }
+  # (a row that goes on beyond the end of the file counts for nothing)
+  if row.at < 0 || row.step <= 0 || row.many < 0 || row.many > len(g.bin) || row.at + row.step * (row.many - 1) + wide * long_of(sort_) > len(g.bin) { no_row() } else { row }
+}
+fn byte_at(b: bytes, i: int) -> int { b[i] or 0 }
+fn whole_at(b: bytes, i: int, sort_: int) -> int {
+  if sort_ == 5125 { (read_i32(b, i) or 0) & 0xffffffff }
+  else if sort_ == 5123 { byte_at(b, i) + 256 * byte_at(b, i + 1) }
+  else if sort_ == 5122 { let x = byte_at(b, i) + 256 * byte_at(b, i + 1); if x > 32767 { x - 65536 } else { x } }
+  else if sort_ == 5121 { byte_at(b, i) }
+  else { let x = byte_at(b, i); if x > 127 { x - 256 } else { x } }
+}
+fn largest_of(sort_: int) -> float { if sort_ == 5121 { 255.0 } else if sort_ == 5123 { 65535.0 } else if sort_ == 5120 { 127.0 } else { 32767.0 } }
+fn read_at(b: bytes, r: Row, i: int, k: int) -> float {
+  if i >= r.many || k >= r.wide { return 0.0 }
+  let at = r.at + r.step * i + k * long_of(r.sort)
+  if r.sort == 5126 { read_f32(b, at) or 0.0 } else { let x = float(whole_at(b, at, r.sort)); if r.even { max(x / largest_of(r.sort), -1.0) } else { x } }
+}
+fn read3(b: bytes, r: Row, i: int) -> V3 { v3(read_at(b, r, i, 0), read_at(b, r, i, 1), read_at(b, r, i, 2)) }
+
+# The corners that a triangle, or a line, is between: number k of all of them.
+fn sides_in(g: Glb, prim: int, n: int) -> [int] {
+  let out: [int] = []
+  let i = whole(g.doc, field(g.doc, prim, "indices"), -1)
+  if i < 0 { for k in 0..n { push(out, k) }; return out }
+  let r = row_of(g, i)
+  for k in 0..r.many { let x = whole_at(g.bin, r.at + r.step * k, r.sort); push(out, if x >= 0 && x < n { x } else { 0 }) }
+  out
+}
+# Strips and fans become triangles of their own, lines that go on become pieces.
+fn single_sides(at: [int], mode: int) -> [int] {
+  let n = len(at)
+  let out: [int] = []
+  if mode == 5 { for i in 0..n - 2 { let odd = i % 2; for k in [i, i + 1 + odd, i + 2 - odd] { push(out, at[k] or 0) } } }
+  else if mode == 6 { for i in 0..n - 2 { for k in [i + 1, i + 2, 0] { push(out, at[k] or 0) } } }
+  else if mode == 3 || mode == 2 { for i in 0..n - 1 { push(out, at[i] or 0); push(out, at[i + 1] or 0) }; if mode == 2 && n > 1 { push(out, at[n - 1] or 0); push(out, at[0] or 0) } }
+  else { for i in 0..(if mode == 1 { n / 2 * 2 } else { n / 3 * 3 }) { push(out, at[i] or 0) } }
+  out
+}
+# One part of a mesh as a shape. Without directions of its own, every side is flat.
+fn shape_in(w: World, g: Glb, prim: int) -> int {
+  let its = field(g.doc, prim, "attributes")
+  let p = row_of(g, whole(g.doc, field(g.doc, its, "POSITION"), -1))
+  let q = row_of(g, whole(g.doc, field(g.doc, its, "NORMAL"), -1))
+  let u = row_of(g, whole(g.doc, field(g.doc, its, "TEXCOORD_0"), -1))
+  let mode = whole(g.doc, field(g.doc, prim, "mode"), 4)
+  let at = single_sides(sides_in(g, prim, p.many), mode)
+  let lined = mode >= 1 && mode <= 3
+  let n = len(at)
+  let first = corners(w)
+  let flat = q.many == 0 && !lined
+  let many = if flat { n } else { p.many }
+  let v = new_bytes(32 * many)
+  let t = new_bytes(4 * n)
+  if flat {
+    for i in 0..n / 3 {
+      let a = read3(g.bin, p, at[3 * i] or 0); let b = read3(g.bin, p, at[3 * i + 1] or 0); let c = read3(g.bin, p, at[3 * i + 2] or 0)
+      let d = unit(cross(sub(c, b), sub(a, b)))
+      for k in 0..3 { let j = at[3 * i + k] or 0; corner(v, 3 * i + k, if k == 0 { a } else if k == 1 { b } else { c }, d, read_at(g.bin, u, j, 0), read_at(g.bin, u, j, 1)) }
+      tri(t, i, first + 3 * i, first + 3 * i + 1, first + 3 * i + 2)
+    }
+  } else {
+    for i in 0..many { corner(v, i, read3(g.bin, p, i), read3(g.bin, q, i), read_at(g.bin, u, i, 0), read_at(g.bin, u, i, 1)) }
+    for i in 0..n { try { write_i32(t, 4 * i, first + at[i]) } else { } }
+  }
+  shape(w, v, t, if lined { 1 } else { 0 })
+}
+
+# The picture that a part of a paint names (-1: none), as the file says it should be read; plain: 1 if it stands for numbers. Places in a picture other than the first ones that a
+# corner has don't count.
+fn picture_in(w: World, g: Glb, part: int, plain: int) -> int {
+  let d = g.doc
+  let moved = field(d, field(d, part, "extensions"), "KHR_texture_transform")
+  if part < 0 || whole(d, field(d, moved, "texCoord"), whole(d, field(d, part, "texCoord"), 0)) != 0 { return -1 }
+  let t = g.textures[whole(d, field(d, part, "index"), -1)] or -1
+  let more = field(d, t, "extensions")
+  let i = whole(d, field(d, t, "source"), whole(d, field(d, field(d, more, "EXT_texture_webp"), "source"), whole(d, field(d, field(d, more, "EXT_texture_avif"), "source"), -1)))
+  if i < 0 || i >= len(g.images) { return -1 }
+  if (g.scans[i] or -1) < 0 {
+    let v = g.views[whole(d, field(d, g.images[i] or -1, "bufferView"), -1)] or -1
+    let from = whole(d, field(d, v, "byteOffset"), 0)
+    let file = slice(g.bin, from, from + whole(d, field(d, v, "byteLength"), 0)) or new_bytes(0)
+    if v < 0 || len(file) == 0 { return -1 }
+    put_int(g.scans, i, len(w.scans))
+    push(w.scans, file)
+  }
+  let s = g.samplers[whole(d, field(d, t, "sampler"), -1)] or -1
+  let ends = whole(d, field(d, s, "wrapS"), 10497)
+  let ends_up = whole(d, field(d, s, "wrapT"), 10497)
+  let how = 2 + plain + (if ends == 33071 { 4 } else if ends == 33648 { 8 } else { 0 }) + (if ends_up == 33071 { 16 } else if ends_up == 33648 { 32 } else { 0 })
+  picture_of(w, 0, 0, g.scans[i] or 0, how + (if whole(d, field(d, s, "magFilter"), 9729) == 9728 { 64 } else { 0 }))
+}
+# Where its pictures lie on a paint, if the file says so.
+fn lay_in(w: World, d: Json, p: int, part: int) {
+  let moved = field(d, field(d, part, "extensions"), "KHR_texture_transform")
+  if moved < 0 { return }
+  let by = field(d, moved, "offset")
+  let size_ = field(d, moved, "scale")
+  put_at(w.paints, 16 * p + 12, number(d, nth(d, size_, 0), 1.0)); put_at(w.paints, 16 * p + 13, number(d, nth(d, size_, 1), 1.0))
+  slide(w, p, number(d, nth(d, by, 0), 0.0), number(d, nth(d, by, 1), 0.0), number(d, field(d, moved, "rotation"), 0.0))
+}
+
+# The paint that number i of the file's list stands for. (-1: what a mesh without one gets.) Colours in there are light, not 0xRRGGBB.
+fn paint_in(w: World, g: Glb, i: int) -> int {
+  let p = paint(w, 0xffffff)
+  let d = g.doc
+  let m = g.paints[i] or -1
+  if m < 0 { metal(w, p, 1.0); return p }
+  let real = field(d, m, "pbrMetallicRoughness")
+  let color = field(d, real, "baseColorFactor")
+  set3(w.paints, 16 * p, three_in(d, color, 1.0))
+  let way = word(d, field(d, m, "alphaMode"))
+  let k = number(d, nth(d, color, 3), 1.0)
+  if way == "BLEND" { solid(w, p, min(k, 0.99999)); map_at(w, p, 9, 1.0) }      # (never quite solid: its picture may not be, either)
+  if way == "MASK" { cut_out(w, p, over(number(d, field(d, m, "alphaCutoff"), 0.5), k)) }
+  rough(w, p, number(d, field(d, real, "roughnessFactor"), 1.0))
+  metal(w, p, number(d, field(d, real, "metallicFactor"), 1.0))
+  let more = field(d, m, "extensions")
+  set3(w.paints, 16 * p + 8, scale(three_in(d, field(d, m, "emissiveFactor"), 0.0), number(d, field(d, field(d, more, "KHR_materials_emissive_strength"), "emissiveStrength"), 1.0)))
+  if field(d, more, "KHR_materials_unlit") >= 0 { put_at(w.paints, 16 * p + 7, 2.0) }
+  if yes(d, field(d, m, "doubleSided")) { both_sides(w, p) }
+  # its pictures
+  let parts = [field(d, real, "baseColorTexture"), field(d, m, "normalTexture"), field(d, real, "metallicRoughnessTexture"), field(d, m, "emissiveTexture"), field(d, m, "occlusionTexture")]
+  for j in 0..5 {
+    let part = parts[j] or -1
+    let x = picture_in(w, g, part, if j == 0 || j == 3 { 0 } else { 1 })
+    if x >= 0 {
+      if j == 0 { put_at(w.paints, 16 * p + 11, float(x)) }
+      if j == 1 { let s = number(d, field(d, part, "scale"), 1.0); map_at(w, p, 0, float(x)); map_at(w, p, 1, s); map_at(w, p, 2, -s) }      # (in these pictures, down is up)
+      if j == 2 { map_at(w, p, 3, float(x)) }
+      if j == 3 { map_at(w, p, 4, float(x)) }
+      if j == 4 { map_at(w, p, 5, float(x)); map_at(w, p, 6, number(d, field(d, part, "strength"), 1.0)) }
+    }
+  }
+  for j in 0..5 { if (parts[j] or -1) >= 0 { lay_in(w, d, p, parts[j] or -1); return p } }
+  p
+}
+fn nth(d: Json, i: int, k: int) -> int { items(d, i)[k] or -1 }
+fn three_in(d: Json, i: int, if_none: float) -> V3 { let l = items(d, i); v3(number(d, l[0] or -1, if_none), number(d, l[1] or -1, if_none), number(d, l[2] or -1, if_none)) }
+
+# Puts a thing where a node says: a place, a turn and a size, or sixteen numbers with all of that in them.
+fn put_as(w: World, d: Json, node: int, id: int) {
+  let all = items(d, field(d, node, "matrix"))
+  if len(all) == 16 {
+    let a = v3(number(d, all[0] or -1, 1.0), number(d, all[1] or -1, 0.0), number(d, all[2] or -1, 0.0))
+    let b = v3(number(d, all[4] or -1, 0.0), number(d, all[5] or -1, 1.0), number(d, all[6] or -1, 0.0))
+    let c = v3(number(d, all[8] or -1, 0.0), number(d, all[9] or -1, 0.0), number(d, all[10] or -1, 1.0))
+    let one = if dot(cross(a, b), c) < 0.0 { -length(a) } else { length(a) }      # (turned inside out: one of the sizes is below 0)
+    place(w, id, number(d, all[12] or -1, 0.0), number(d, all[13] or -1, 0.0), number(d, all[14] or -1, 0.0))
+    if one != 1.0 || length(b) != 1.0 || length(c) != 1.0 { size(w, id, one, length(b), length(c)) }
+    set_turn(w, id, turn_from(scale(a, over(1.0, one)), unit(b), unit(c)))
+    return
+  }
+  let p = three_in(d, field(d, node, "translation"), 0.0)
+  if p.x != 0.0 || p.y != 0.0 || p.z != 0.0 { place(w, id, p.x, p.y, p.z) }
+  let q = items(d, field(d, node, "rotation"))
+  if len(q) == 4 { set_turn(w, id, Turn { x: number(d, q[0] or -1, 0.0), y: number(d, q[1] or -1, 0.0), z: number(d, q[2] or -1, 0.0), w: number(d, q[3] or -1, 1.0) }) }
+  let s = three_in(d, field(d, node, "scale"), 1.0)
+  if s.x != 1.0 || s.y != 1.0 || s.z != 1.0 { size(w, id, s.x, s.y, s.z) }
+}
+
+# Puts what's in a .glb file into the scene (glTF 2.0: any 3D program can write it). Gives back a group with everything in it.
+fn model(w: World, file: bytes) -> int
+  requires is_model(file)
+  requires !is_packed(file)      # save it without compression (Draco, meshopt, KTX2): what's packed like that can't be read here
+{
+  let g = open_glb(file)
+  let d = g.doc
+  let top = group(w)
+  # a shape and a paint for each part of each mesh, however often it's used; parts[starts[i]] is the first of mesh i
+  let starts: [int] = []
+  let parts: [int] = []
+  let paints = array(len(g.paints) + 1, -1)
+  for m in g.meshes {
+    push(starts, len(parts))
+    for prim in items(d, field(d, m, "primitives")) {
+      let i = whole(d, field(d, prim, "material"), len(g.paints))
+      let k = if i < 0 || i > len(g.paints) { len(g.paints) } else { i }
+      if (paints[k] or -1) < 0 { put_int(paints, k, paint_in(w, g, if k == len(g.paints) { -1 } else { k })) }
+      if (whole(d, field(d, prim, "mode"), 4)) != 0 { push(parts, shape_in(w, g, prim)); push(parts, paints[k] or 0) }
+    }
+  }
+  push(starts, len(parts))
+  # the nodes of the scene, and what's in them: each is a thing if it has a shape, or else a group. What else its mesh has goes into it
+  let held = array(len(g.nodes), 0)      # 1: something else holds it
+  for n in g.nodes { for c in items(d, field(d, n, "children")) { put_int(held, whole(d, c, -1), 1) } }
+  let todo: [int] = []
+  let into: [int] = []
+  let scenes = items(d, field(d, 0, "scenes"))
+  if len(scenes) > 0 { for n in items(d, field(d, scenes[whole(d, field(d, 0, "scene"), 0)] or -1, "nodes")) { push(todo, whole(d, n, -1)); push(into, top) } }
+  else { for i in 0..len(held) { if (held[i] or 1) == 0 { push(todo, i); push(into, top) } } }
+  var next = 0
+  while next < len(todo) {
+    let i = todo[next] or -1
+    let up = into[next] or top
+    next += 1
+    if (held[i] or 2) == 2 { continue }      # (there's no such node, or it's been here before)
+    put_int(held, i, 2)
+    let n = g.nodes[i] or -1
+    let m = whole(d, field(d, n, "mesh"), -1)
+    let a = starts[m] or 0
+    let e = if m < 0 { a } else { starts[m + 1] or a }
+    let id = if e > a { mesh(w, parts[a] or 0, parts[a + 1] or 0) } else { group(w) }
+    put_as(w, d, n, id)
+    put(w, up, id)
+    let called = field(d, n, "name")
+    if called >= 0 { push(w.named, id); push(w.names, word(d, called)) }
+    for k in 1..(e - a) / 2 { put(w, id, mesh(w, parts[a + 2 * k] or 0, parts[a + 2 * k + 1] or 0)) }
+    for c in items(d, field(d, n, "children")) { push(todo, whole(d, c, -1)); push(into, id) }
+  }
+  top
+}
+# A part of a model, by the name that it has in the program that made it.
+fn part(w: World, model: int, name: str) -> int requires is_thing(w, model) && has_part(w, model, name) { find_part(w, model, name) }
+fn has_part(w: World, model: int, name: str) -> bool <pure> { find_part(w, model, name) >= 0 }
+fn find_part(w: World, model: int, name: str) -> int <pure> {
+  for i in 0..len(w.named) {
+    let id = w.named[i] or -1
+    if (w.names[i] or "") == name && (id == model || is_in(w, id, model)) { return id }
+  }
+  -1
 }

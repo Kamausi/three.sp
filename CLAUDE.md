@@ -15,7 +15,7 @@
 | `three.sp` | All the thinking, in the order of its headings: numbers, the world, shapes, lights, camera, the person, a frame, taps. Runs without a page too, also natively |
 | `host.js` | The page's half: WebGL 2, the shaders, the mouse, fingers and keys. Copied as text into every page, so it can use nothing from outside itself |
 | `build.js` | One HTML file out of a scene: adds the functions that the page calls (`whole`), compiles, plays three frames to find mistakes (`rehearse`) and fills in `page.html` |
-| `examples/` | Three scenes. `docs/*.png` are pictures of them (`tools/shot.js`) |
+| `examples/` | Four scenes. `docs/*.png` are pictures of them (`tools/shot.js`). `tools/windmill.py` made the model in one of them (Blender's own Python: `pip install bpy`) |
 | `bench/` | Eight kinds of work for a 3D library, in Sprout, C, C++, Objective-C and C#; see its README |
 | `bench/engines/` | The same for other engines, in a browser and natively |
 
@@ -38,6 +38,12 @@ A new shape ends with `shape`, which looks for the ball around its corners. If i
 
 A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Once nothing has changed for a hundred rays, the things get boxes: 32 balls in each, 32 of those boxes in the next (`box_things`), and `search` goes through what's ahead, the nearest first. A shape has the same around its triangles from the first ray on that comes near it (`sides_of`). `flags[8]` counts changes, in `stretch`: that's how a ray knows that its boxes are old.
 
+**Models from files** (`model`, at the end of `three.sp`): the text part of a `.glb` file is read once into lists (`json_of`), then every mesh becomes shapes, every material a paint, and the nodes of the scene become things and groups, each once. Whatever is wrong with a file, reading it must come to an end and may only stop for what `model` requires.
+
+**Pictures**: `picture_of` says how each of them is to be read. One from a file stays as it is in `scans`; the browser reads it (`photo` in `host.js`), and until it has, its paint has no picture. `maps` has what only some paints need: pictures for bumps, roughness, glow and shade, and holes. Such a paint has a program of its own on the graphics card (`FRAG(true)`: the lines that begin with `MORE`), so that all others stay as quick as they are.
+
+**What a page carries**: `build.js` leaves out of `host.js` its notes and indentation, the `MORE` lines if no paint of the scene can need them, and the lines that end in `//@photos` if it has no pictures from files (`hostFor`). Of `three.sp`, the compiler takes only the functions that the scene reaches.
+
 ## Rules
 
 - **`World` holds only lists.** A struct is a value in Sprout: a number in it would change only in the copy that a function got.
@@ -52,11 +58,12 @@ A tap (`ray`) asks every thing at first, the nearest ball first (`ask_all`). Onc
 
 ## Testing
 
-`tests/numbers.mjs`, `tests/rays.mjs`, `tests/pixels.js` and `tests/speed.js` need three.js 0.188 (`THREE=` its folder), the last two and `tests/page.js` Playwright, `tests/everywhere.js` clang. Sprout's compiler is taken from `../Sprout`, or `SPROUT=folder`.
+`tests/numbers.mjs`, `tests/rays.mjs`, `tests/models.mjs`, `tests/pixels.js`, `tests/photos.js` and `tests/speed.js` need three.js 0.188 (`THREE=` its folder), the last three and `tests/page.js` Playwright, `tests/everywhere.js` clang. Sprout's compiler is taken from `../Sprout`, or `SPROUT=folder`.
 
 - `node tests/numbers.mjs [seed]` after any change to `three.sp` (15 seconds); add every new shape, and whatever three.js can say too. Its crowds of things that change at random are what finds a row that wasn't written anew: one where they move, turn, grow, hide and change groups, and a plain one where they're only placed, for the pieces without rows. A new way to change a thing belongs in there.
 - `node tests/rays.mjs [seed]` after a change to what's under the finger, or to `stretch` (a minute; `PART=0/4` to `3/4` at once: 20 seconds). It compares 38,000 rays with three.js, before the things have boxes and after, with changes in between.
-- `node tests/pixels.js [folder for pictures]` after a change to `host.js`, light or shadows. Look at the pictures too.
+- `node tests/models.mjs [rounds]` after a change to what reads models (5 seconds): files by three.js's own exporter and files written there, and `rounds` broken ones.
+- `node tests/pixels.js [folder for pictures]` and `node tests/photos.js [folder]` after a change to `host.js`, light or shadows. Look at the pictures too.
 - `node tests/page.js` for whatever only a page can show.
 - `node tests/docs.js` after a new function, or a change to the README or `docs/from-three.md`: it runs what's written there, and wants every function named.
 - `node tests/speed.js` when nothing else runs; its table goes into the README.
@@ -69,8 +76,9 @@ https://claude.ai/artifact/3Y1pQx2MFtAC7qd7txHYbz, private to Kamausi: `node too
 
 ## Next
 
-1. Models from files (glTF: Sprout's official package `gltf` reads them), and pictures.
+1. Animation clips and bones, then colours in a model's corners.
 2. Taking shapes, paints and things away again.
 3. Shadows from lamps and spots; more than 8 lights.
-4. Animation clips and bones.
-5. WebGPU, for what the graphics card could work out itself.
+4. Smaller pages: most of one is the program itself (450 functions in WebAssembly for the README's scene).
+5. Physics.
+6. WebGPU, for what the graphics card could work out itself.

@@ -19,6 +19,16 @@
 | `new THREE.MeshBasicMaterial({ color })` | `three.unlit(w, color)` |
 | `side: THREE.DoubleSide` | `three.both_sides(w, paint)` |
 | `transparent: true, opacity: 0.5` | `three.solid(w, paint, 0.5)` |
+| `new THREE.TextureLoader().load("wood.jpg")` | `three.photo(w, embed_bytes("wood.jpg"))`: the file becomes part of the page |
+| `map: texture`, `texture.repeat.set(2, 3)` | `three.wrap(w, paint, picture, 2.0, 3.0)` |
+| `texture.offset`, `texture.rotation` | `three.slide(w, paint, 0.5, 0.0, angle)`, for all pictures of a paint |
+| `normalMap`, `normalScale` | `three.bumps(w, paint, picture, 1.0)` |
+| `roughnessMap`, `metalnessMap` | `three.rough_by(w, paint, picture)`: one picture for both |
+| `emissiveMap` | `three.glow_by(w, paint, picture)` |
+| `aoMap`, `aoMapIntensity` | `three.shade_by(w, paint, picture, 1.0)` |
+| `alphaTest: 0.5` | `three.cut_out(w, paint, 0.5)` |
+| `new GLTFLoader().load("car.glb", (g) => scene.add(g.scene))` | `let m = three.model(w, embed_bytes("car.glb"))`: there's nothing to wait for |
+| `gltf.scene.getObjectByName("wheel")` | `three.part(w, m, "wheel")` |
 | `new THREE.Mesh(shape, paint)`, `scene.add(mesh)` | `let m = three.mesh(w, shape, paint)` |
 | `new THREE.InstancedMesh(...)` | not needed: things with the same shape and paint are drawn in one go |
 | `mesh.setColorAt(i, color)` | `three.tint(w, m, color)` |

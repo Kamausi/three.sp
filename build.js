@@ -28,19 +28,25 @@ fn three_frame_(s: ${type}, time: float, dt: float, mouse: [float]) {
 }
 // Plays the first three frames without a page. A mistake that only shows while a scene runs, such as a number that no thing has, is found here, not by whoever opens the page.
 // (What it says about three.sp's own functions: which file the line is in, and not what's in the whole world.)
-async function rehearse(src, { name = 'scene.sp', S = compiler(), modules = {} } = {}) {
+async function rehearse(src, { name = 'scene.sp', S = compiler(), modules = {}, readFile } = {}) {
   const lib = read('three.sp').split('\n'), clear = (m) => m.replace(/ of '(\w+)' \(line (\d+)\)/, (all, fn, n) => (lib.slice(Math.max(0, n - 6), n).some((l) => l.startsWith(`fn ${fn}(`)) ? ` of 'three.${fn}' (line ${n} of three.sp)` : all)).replace(/w = World\{[^}]*\}(?:, )?/, '');
-  const { fns } = await S.load(whole(src, name), { wasm: false, modules: { three: read('three.sp'), ...modules }, out: () => {} });
+  const { fns } = await S.load(whole(src, name), { wasm: false, modules: { three: read('three.sp'), ...modules }, readFile, out: () => {} });
   try { const s = fns.start(); for (const t of [0, 1 / 60, 2 / 60]) fns.three_frame_(s, t, 1 / 60, [0, 0, 0, 0, 0, 0, 0, 1280, 720]); } catch (e) { throw new Error(`${name}: ${clear(e.message)}`); }
 }
-function build(src, { name = 'scene.sp', title = 'three.sp', S = compiler(), modules = {} } = {}) {
-  const all = { three: read('three.sp'), ...modules }, code = whole(src, name), w = S.webModule(code, { modules: all, name });
+// The page's own code without its notes and indentation, and without what this scene doesn't use: in host.js, a line that begins with MORE (as in the shader) is for paints with more pictures than one,
+// and a line that ends in //@photos for pictures from files.
+function hostFor(fns) {
+  const has = (...names) => !fns || names.some((n) => fns.includes(n)), more = has('map_at', 'three.map_at'), photos = has('picture_in', 'photo', 'three.picture_in', 'three.photo');
+  return read('host.js').split('\n').map((l) => l.trim()).filter((l) => l && (!l.startsWith('//') || l.startsWith('// @license')) && (more || !l.startsWith('MORE ')) && (photos || !l.endsWith('//@photos'))).map((l) => l.replace(/ {2,}\/\/(?: |@).*$/, '')).join('\n');
+}
+function build(src, { name = 'scene.sp', title = 'three.sp', S = compiler(), modules = {}, readFile } = {}) {
+  const all = { three: read('three.sp'), ...modules }, code = whole(src, name), w = S.webModule(code, { modules: all, name, readFile });
   if (w.errors && w.errors.length) throw new Error(w.errors.map((e) => S.report(code, e, name, all)).join('\n\n'));
   const lost = (w.skipped || []).filter((s) => /^(?:start|frame|three_\w+_)$/.test(s.name));
   if (lost.length) throw new Error(lost.map((s) => `${name}: ${s.name} (line ${s.line}) can't be made into WebAssembly: ${s.reason}`).join('\n'));
   const program = w.text.replace('export default function open(', 'function openScene('), safe = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
   const plain = (s) => s.replace(/[&<"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '"': '&quot;' })[c]), about = /^#\s*(\S.*)/.exec(src);
-  return read('page.html').replace('/*TITLE*/', () => plain(title)).replace('/*ABOUT*/', () => plain(about ? about[1].trim() : 'A 3D scene')).replace('/*PROGRAM*/', () => safe(program)).replace('/*HOST*/', () => safe(read('host.js')));
+  return read('page.html').replace('/*TITLE*/', () => plain(title)).replace('/*ABOUT*/', () => plain(about ? about[1].trim() : 'A 3D scene')).replace('/*PROGRAM*/', () => safe(program)).replace('/*HOST*/', () => safe(hostFor(w.fns)));
 }
 module.exports = { build, rehearse, whole, compiler };
 
@@ -50,7 +56,9 @@ if (require.main === module) (async () => {
   try {
     const dir = path.dirname(path.resolve(file)), base = path.basename(file, '.sp'), modules = {};
     for (const f of fs.readdirSync(dir)) if (f.endsWith('.sp') && f !== path.basename(file) && f !== 'three.sp') modules[f.slice(0, -3)] = fs.readFileSync(path.join(dir, f), 'utf8');
-    const to = out || base + '.html', src = fs.readFileSync(file, 'utf8'), o = { name: path.basename(file), title: base, modules }, html = build(src, o); await rehearse(src, o);
+    // (files that the scene takes along, as with embed_bytes("car.glb"), are looked for beside it)
+    const readFile = (f) => { try { return new Uint8Array(fs.readFileSync(path.resolve(dir, f))); } catch { return null; } };
+    const to = out || base + '.html', src = fs.readFileSync(file, 'utf8'), o = { name: path.basename(file), title: base, modules, readFile }, html = build(src, o); await rehearse(src, o);
     fs.writeFileSync(to, html); console.log(`built ${to} (${Math.round(Buffer.byteLength(html) / 1000)} KB)`);
   } catch (e) { console.error(e.message); process.exit(1); }
 })();

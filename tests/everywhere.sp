@@ -44,3 +44,14 @@ for round in 0..2 {
   print(hits, things, short(far))
   for i in 0..20 { three.size(w, 3 * i, 2.0, 1.0, 0.5 + 0.1 * float(i)) }
 }
+# a model from a file
+let mill = three.model(w, embed_bytes("windmill.glb"))
+let sails = three.part(w, mill, "sails")
+three.turn(w, sails, 0.0, 0.0, 0.5)
+three.prepare(w)
+let v = three.where(w, sails)
+print(mill, sails, short(v.x), short(v.y), short(v.z), len(w.kind), w.names, w.pictures, len(w.scans), len(w.scans[0] or new_bytes(0)))
+var u = 0.0
+for i in 0..len(w.maps) { u = u * 0.99 + (w.maps[i] or 0.0) }
+for b in w.verts { u = u * 0.999 + sum(b, len(b) / 4) }
+print(short(u), len(w.maps), w.runs)

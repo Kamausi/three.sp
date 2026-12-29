@@ -34,7 +34,7 @@ Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a br
 
 ## How it compares with three.js
 
-**The same picture.** Six scenes (sun, lamp, spotlight, fog, film look, flat view) drawn by both are 0.03 to 0.06 out of 255 apart on average. All shapes have the same corners in the same order, and matrices, views and taps give the same numbers ([tests](tests)).
+**The same picture.** Six scenes (sun, lamp, spotlight, fog, film look, flat view) drawn by both are 0.03 to 0.06 out of 255 apart on average, and a model from a file, with every kind of picture on it, 0.01 at most. All shapes have the same corners in the same order, and matrices, views and taps give the same numbers ([tests](tests)).
 
 **Five to eighteen times faster, and from 10,000 things on faster than three.js grouped by hand, too.** Things that share a shape and a paint are drawn in one go by themselves. In three.js you have to do that yourself, with `InstancedMesh`. The page's own time for one frame in which every cube turns:
 
@@ -46,15 +46,15 @@ Making a page takes [Node.js](https://nodejs.org). Looking at it takes only a br
 
 What the graphics card does after that isn't in these times: they were taken on a machine without one. If only the camera moves, or only some things do, three.sp sends the graphics card only what's different. Try it: `node tests/speed.js`.
 
-**Smaller.** The scene above is one file of 235 KB, or 75 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
+**Smaller.** The scene above is one file of 238 KB, or 77 KB zipped, with everything in it. The same scene with three.js, bundled and minified by esbuild, takes 572 KB, or 142 KB zipped.
 
 **It does less.** three.js can do far more. This isn't there yet:
 
-- models and pictures from files (glTF, PNG, ...); pictures can be made in Sprout, dot by dot
-- animation clips, bones, morphing
+- animation clips, bones, morphing: a model from a file stands still until your program moves its parts
+- files packed with Draco or meshopt, and colours that a model keeps in its corners
 - shadows from lamps and spotlights: one sun throws them
 - more than 8 lights at once
-- bump, roughness and other maps; glass that bends light; effects over the whole picture; your own shaders
+- glass that bends light; effects over the whole picture; your own shaders
 - WebGPU, VR, sound, text
 
 A browser without WebGL 2 shows a message instead of the scene.
@@ -85,7 +85,9 @@ Every thing in a scene has a number, which `mesh` and `group` give back. Colours
 | | |
 |---|---|
 | Shapes | `box` `box_of` `plane` `sphere` `circle` `ring` `cylinder` `cone` `capsule` `torus` `torus_knot` `lathe` `tetrahedron` `octahedron` `dodecahedron` `icosahedron` `custom` `lines` `grid` |
-| Paints | `paint` (real), `matt`, `unlit`; `rough` `metal` `glow` `solid` `both_sides` `recolor`; `picture` `checks` `wrap` |
+| Paints | `paint` (real), `matt`, `unlit`; `rough` `metal` `glow` `solid` `both_sides` `recolor` |
+| Pictures | `photo` (from a file) `picture` `checks`; `wrap` `slide` (where they go); `bumps` `rough_by` `glow_by` `shade_by` `cut_out` |
+| Models | `model` (from a file) `part` `has_part`; `is_model` `is_packed` |
 | Things | `mesh` `group` `put` (in a group); `place` `move` `turn` `spin` `face` `size` `show` `tint` `reshape` `repaint`; `where` `place_of` `matrix_of` `get_turn` `set_turn` `is_in` |
 | Lights | `ambient` `hemisphere` `sun` `lamp` `spot`; `move_light` `dim` `shadows` |
 | Round the scene | `background` `sky` `fog` `film` |
@@ -100,6 +102,17 @@ Mistakes such as a number that no thing has, or a group put into itself, stop th
 The first line of a scene, if it's a comment, is what the page tells people who can't see it.
 
 **More than a scene.** `start` may give back a struct of your own with a `world: three.World` in it; `frame` then gets that struct. Keep what changes in lists. [examples/planets.sp](examples/planets.sp) does this. Other `.sp` files beside the scene can be imported.
+
+**Models and pictures from files.** `embed_bytes("windmill.glb")` puts a file that lies beside the scene into the page, and `three.model` puts what's in it into the scene: shapes, paints, pictures, and what holds what. Any 3D program can save a `.glb` file (glTF 2.0). Its parts keep their names, so they can be moved:
+
+```
+let mill = three.model(w, embed_bytes("windmill.glb"))
+three.turn(w, three.part(w, mill, "sails"), 0.0, 0.0, time)
+```
+
+![A windmill of bricks on a hill](docs/windmill.png)
+
+[examples/windmill.sp](examples/windmill.sp) is the whole scene. `three.photo(w, embed_bytes("wood.jpg"))` is a picture for a paint: `wrap` lays it on, `bumps` takes it for a picture of bumps.
 
 ![A sun with four planets](docs/planets.png)
 ![10,000 boxes moving in waves](docs/waves.png)
@@ -117,7 +130,9 @@ They need Playwright and three.js 0.188 (`npm install playwright three@0.188`, o
 ```
 node tests/numbers.mjs       # shapes, matrices, views and taps against three.js
 node tests/rays.mjs          # what's under the finger: 38,000 rays against three.js
+node tests/models.mjs        # models from files against three.js, and 400 broken files
 node tests/pixels.js         # the same scenes, dot by dot against three.js
+node tests/photos.js         # the same with models and pictures from files
 node tests/page.js           # dragging, tapping, keys, shadows, glass, a lost graphics card
 node tests/everywhere.js     # the same answers natively and as JavaScript (needs clang)
 node tests/docs.js           # what's written here and in docs/ (needs neither)
